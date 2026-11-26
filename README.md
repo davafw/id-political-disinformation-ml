@@ -312,39 +312,70 @@ y_pred_baseline = model_baseline.predict(X_test)
 
 #### 6.2.1 Deskripsi Model  **[M]**
 
-**Nama Model:** [Nama model, misal: Random Forest / XGBoost]  
+**Nama Model:** Support Vector Machine (Kernel SVM — RBF) 
 **Teori Singkat:**  
-[Jelaskan bagaimana algoritma ini bekerja]
+Support Vector Machine (SVM) adalah algoritma *supervised learning* yang mencari bidang pembatas keputusan (*decision boundary / hyperplane*) optimal dengan memaksimalkan jarak aman (*margin*) antara titik-titik data terdekat dari kelas `0` dan kelas `1` yang disebut *support vectors*. Dengan menggunakan *kernel trick* **Radial Basis Function (RBF)**, fitur teks dipetakan secara implisit ke ruang berdimensi lebih tinggi sehingga model mampu membentuk batas keputusan melengkung (*non-linear*).
 
 **Alasan Pemilihan:**  
-[Mengapa memilih model ini?]
+Dataset teks berita politik kami telah direpresentasikan menjadi matriks TF-IDF berdimensi tinggi ($10.000$ fitur unigram & bigram) yang bersifat renggang (*sparse*). Berbeda dengan pohon keputusan tunggal yang rentan *overfitting* pada ruang fitur teks *sparse*, SVM sangat efektif pada data berdimensi tinggi karena prinsip *maximum margin* menjaga kemampuan generalisasi, sementara *kernel* RBF memungkinkan penangkapan hubungan interaksi non-linear antar-frasa berita provokatif dan jurnalistik.
 
 **Keunggulan:**
-- [Sebutkan keunggulan]
+- Sangat tangguh pada data teks berdimensi tinggi (*high-dimensional sparse TF-IDF*).
+- Prinsip *maximum margin* menghasilkan batas keputusan yang kokoh terhadap *noise* di sekitar perbatasan kelas.
+- Mampu membentuk batas keputusan *non-linear* melalui *kernel* RBF.
 
 **Kelemahan:**
-- [Sebutkan kelemahan]
+- Waktu pelatihan jauh lebih lambat (`86,941` detik) dibandingkan model linear parametrik karena kompleksitas komputasi kernel pada $18.545$ sampel latih dan penyimpanan $5.846$ *support vectors*.
+- Bobot fitur pada *kernel* RBF tidak dapat diinterpretasikan secara langsung per kata seperti koefisien Logistic Regression.
+- Sensitif terhadap pemilihan *hyperparameter* `C` dan `gamma`.
 
 #### 6.2.2 Hypothesis Space & Inductive Bias  **[M]**
 
-- **Model family / arsitektur:** [misal: ensemble pohon keputusan]
-- **Hypothesis space:** [fungsi non-linear piecewise, interaksi fitur otomatis, dll.]
-- **Inductive bias / asumsi:** [misal: data tabular dengan struktur ambang/threshold]
-- **Perbandingan dengan baseline:** [apa yang bisa dipelajari model ini yang tidak bisa baseline?]
+- **Model family / arsitektur:** Model berbasis margin non-parametrik (*Kernel Support Vector Machine* dengan kernel RBF; jumlah *support vectors* bergantung pada kompleksitas batas data latih, yakni $5.846$ *support vectors*).
+- **Hypothesis space:** Himpunan seluruh fungsi pemisah non-linear halus dalam *Reproducing Kernel Hilbert Space* (RKHS) yang dibentuk dari kombinasi linear fungsi kemiripan Gaussian (RBF) terhadap *support vectors* pada *training set*.
+- **Inductive bias / asumsi:** Mengasumsikan bahwa batas pemisah terbaik antar-kelas adalah bidang dengan *margin* (jarak aman) paling lebar, serta dokumen teks yang memiliki kemiripan vektor TF-IDF (jarak Euclidean berdekatan) cenderung berasal dari kelas yang sama (*local smoothness*).
+- **Perbandingan dengan baseline:** Logistic Regression (*baseline*) terbatas pada satu bidang datar lurus (*linear hyperplane*) yang menjumlahkan bobot kata secara independen, sedangkan Kernel SVM (RBF) mampu melengkungkan batas keputusannya untuk menangkap interaksi non-linear antar-kombinasi kata kunci dalam berita.
 
 #### 6.2.3 Implementasi (Ringkas)  **[M]**
 ```python
-# Contoh kode
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.svm import SVC
 
-model_advanced = RandomForestClassifier(
-    n_estimators=100,
-    max_depth=10,
+model_advanced = SVC(
+    kernel='rbf',
+    C=1.0,
+    gamma='scale',
+    class_weight='balanced',
+    cache_size=1000,
     random_state=42
 )
-model_advanced.fit(X_train, y_train)
-y_pred_advanced = model_advanced.predict(X_test)
+model_advanced.fit(X_train_tfidf, y_train)
+y_val_pred_svm = model_advanced.predict(X_val_tfidf)
 ```
+
+*(Implementasi lengkap terdapat pada `notebooks/03_model_design_advanced_ml.ipynb`)*
+
+**Hasil Awal Parameter Default pada Validation Set (Sebelum Tuning Minggu 4):**
+- **Train Accuracy / Train F1:** `0.9985` / `0.9977` *(selisih dengan validasi hanya `0.0165`, menunjukkan generalisasi stabil tanpa overfitting berlebih)*
+- **Validation Accuracy:** `0.9820` (`6.071` dari `6.182` sampel terprediksi tepat)
+- **Validation Precision:** `0.9762`
+- **Validation Recall:** `0.9679`
+- **Validation F1-Score:** `0.9720`
+- **Validation ROC-AUC:** `0.9971`
+- **Jumlah Support Vectors:** `5.846` | **Training Time:** `86.941` detik | **Validation Inference Time:** `55.0658` detik
+
+![Confusion Matrix Validation Advanced SVM](reports/figures/fig5_cm_val_advanced_svm.png)
+
+#### Perbandingan Awal Baseline vs Advanced (Validation Set — Checkpoint 2)
+
+| Model | Val Accuracy | Val Precision | Val Recall | Val F1-Score | Val ROC-AUC | Train Time (s) |
+|-------|--------------|---------------|------------|--------------|-------------|----------------|
+| Model 1: Logistic Regression (Baseline) | `0.9767` | `0.9570` | `0.9714` | `0.9641` | `0.9958` | `0.136` |
+| Model 2: Kernel SVM – RBF (Parameter Awal) | `0.9820` | `0.9762` | `0.9679` | `0.9720` | `0.9971` | `86.941` |
+
+![Perbandingan Awal Baseline vs Advanced](reports/figures/fig6_val_comparison_m1_m2.png)
+
+**Ringkasan Perbandingan Awal:**  
+Pada parameter awal, **Kernel SVM (RBF)** unggul dibandingkan **Logistic Regression** pada metrik utama **Val F1-Score** (`0.9720` vs `0.9641`, naik `+0.79%`), **Val Accuracy** (`0.9820` vs `0.9767`), dan **Val Precision** (`0.9762` vs `0.9570` — menekan kesalahan *false positive* berita fakta yang dituduh hoaks menjadi hanya `47` kasus dari `4.190` berita valid). Namun, peningkatan performa non-linear ini memiliki *trade-off* waktu pelatihan yang jauh lebih lama (`86,941` detik dibanding `0,136` detik pada *baseline*). Optimasi *hyperparameter* `C` dan `gamma` pada SVM akan dilanjutkan di Minggu 4 (Bab 6.2.4–6.2.6).
 
 #### 6.2.4 Optimization: Hyperparameter Tuning  **[O]**
 

@@ -268,43 +268,64 @@ Karena distribusi kelas pada data latih bersifat tidak seimbang (rasio Fakta : H
 
 #### 6.1.1 Deskripsi Model  **[M]**
 
-**Nama Model:** [Nama model, misal: Logistic Regression]  
+**Nama Model:** Logistic Regression  
 **Teori Singkat:**  
-[Jelaskan secara singkat bagaimana model ini bekerja]  
+Logistic Regression adalah algoritma klasifikasi *supervised learning* yang menghitung kombinasi linear dari seluruh fitur input ($z = w \cdot x + b$), lalu memetakannya ke dalam rentang probabilitas $0$ sampai $1$ menggunakan fungsi aktivasi sigmoid ($\sigma(z) = \frac{1}{1 + e^{-z}}$). Jika probabilitas melewati ambang batas (*threshold*) $0.5$, teks diklasifikasikan ke kelas `1` (Hoaks/Provokatif), dan jika di bawahnya ke kelas `0` (Fakta/Informatif).  
+
 **Alasan Pemilihan:**  
-[Mengapa memilih model ini sebagai baseline?]
+Karakteristik dataset kami adalah data teks berbahasa Indonesia yang telah diubah menjadi matriks TF-IDF berdimensi sangat tinggi ($10.000$ fitur unigram & bigram) dan bersifat renggang (*sparse*, mayoritas bernilai nol). Logistic Regression sangat cocok sebagai *baseline* pada data teks *sparse* karena komputasinya sangat cepat, tidak mudah mengalami *overfitting* pada dimensi tinggi berkat regularisasi L2, serta mudah diinterpretasikan melalui bobot koefisien tiap kata untuk memeriksa apakah model benar-benar belajar pola bahasa provokatif atau justru menghafal derau.
 
 #### 6.1.2 Hypothesis Space & Inductive Bias  **[M]**
 
-- **Model family / arsitektur:** [misal: model linear]
-- **Hypothesis space:** [himpunan fungsi yang dapat direpresentasikan, misal: batas keputusan linear]
-- **Inductive bias / asumsi:** [misal: hubungan fitur-target linear, fitur independen]
-- **Implikasi terhadap dataset Anda:** [apakah asumsi cocok dengan data?]
+- **Model family / arsitektur:** Model linear parametrik (jumlah parameter tetap sesuai jumlah fitur TF-IDF, yakni $10.000$ bobot + $1$ bias).
+- **Hypothesis space:** Himpunan seluruh bidang datar pemisah (*hyperplane* linear) $w \cdot x + b = 0$ pada ruang fitur TF-IDF 10.000 dimensi beserta seluruh kombinasi bobot $w \in \mathbb{R}^{10000}$ dan intersep $b \in \mathbb{R}$.
+- **Inductive bias / asumsi:** Mengasumsikan kelas berita fakta (`0`) dan hoaks/provokatif (`1`) dapat dipisahkan secara linear (*linearly separable*), serta kontribusi setiap kata/frasa (unigram & bigram) terhadap log-peluang kelas bersifat aditif (saling menjumlahkan secara independen tanpa interaksi non-linear antar-fitur yang kompleks).
+- **Implikasi terhadap dataset Anda:** Asumsi ini cukup efektif sebagai tolok ukur awal karena banyak kata kunci provokatif memang punya kontribusi langsung terhadap kelas hoaks, namun batas linear memiliki keterbatasan ketika makna kalimat bergantung pada kombinasi interaksi kata yang rumit atau kalimat sarkasme.
 
 #### 6.1.3 Implementasi (Ringkas)  **[M]**
 ```python
-# Contoh kode (opsional, bisa dipindah ke GitHub)
 from sklearn.linear_model import LogisticRegression
 
-model_baseline = LogisticRegression(C=1.0, max_iter=100)
-model_baseline.fit(X_train, y_train)
-y_pred_baseline = model_baseline.predict(X_test)
+model_baseline = LogisticRegression(
+    C=1.0,
+    penalty='l2',
+    solver='lbfgs',
+    max_iter=1000,
+    class_weight='balanced',
+    random_state=42
+)
+model_baseline.fit(X_train_tfidf, y_train)
+y_val_pred = model_baseline.predict(X_val_tfidf)
 ```
+*(Implementasi lengkap terdapat pada `notebooks/03_model_design_baseline_ml.ipynb`)*
 
 #### 6.1.4 Optimization: Objective, Hyperparameter & Regularisasi  **[O]**
 
-**Objective/loss yang dioptimalkan:** [misal: log-loss + L2]  
+**Objective/loss yang dioptimalkan:** *Binary Cross-Entropy Loss* (*log-loss*) ditambah hukuman regularisasi **L2** untuk menjaga bobot kata tetap kecil dan mencegah *overfitting* pada kata yang jarang muncul.  
 **Parameter yang digunakan:**
-```
-[Tuliskan parameter penting, contoh:]
-- C (regularization): 1.0
-- solver: 'lbfgs'
-- max_iter: 100
+```text
+- C (inverse regularization strength): 1.0 (semakin kecil C, semakin kuat regularisasi)
+- penalty                          : 'l2'
+- solver                           : 'lbfgs'
+- max_iter                         : 1000
+- class_weight                     : 'balanced' (kompensasi imbalance ~2:1 hanya saat training)
+- random_state                     : 42
 ```
 
 #### 6.1.5 Hasil Awal  **[O → P]**
 
-**[Tuliskan hasil awal pada validation set; evaluasi akhir pada test set dijelaskan di Bab 7]**
+Hasil evaluasi Model 1 (*Baseline*) pada **Validation Set** (*Test Set* tidak disentuh):
+- **Train Accuracy / Train F1:** `[ISI]` / `[ISI]` *(untuk memantau gap overfitting)*
+- **Validation Accuracy:** `[ISI]`
+- **Validation Precision:** `[ISI]`
+- **Validation Recall:** `[ISI]`
+- **Validation F1-Score:** `[ISI]`
+- **Validation ROC-AUC:** `[ISI]`
+- **Training Time:** `[ISI]` detik
+
+![Confusion Matrix Validation Baseline](reports/figures/fig4_cm_val_baseline_logreg.png)
+
+**Catatan Awal Baseline:** Model *baseline* mampu dilatih sangat cepat (`< 5` detik) dan menunjukkan bobot kata positif tertinggi pada kosakata bernada klaim/provokatif (seperti `[ISI 3 CONTOH KATA DARI SEL 3]`), menandakan pembersihan tag media dan penyamaran entitas di Minggu 2 berhasil mencegah *shortcut learning*.
 
 ---
 
@@ -313,6 +334,7 @@ y_pred_baseline = model_baseline.predict(X_test)
 #### 6.2.1 Deskripsi Model  **[M]**
 
 **Nama Model:** Support Vector Machine (Kernel SVM — RBF) 
+
 **Teori Singkat:**  
 Support Vector Machine (SVM) adalah algoritma *supervised learning* yang mencari bidang pembatas keputusan (*decision boundary / hyperplane*) optimal dengan memaksimalkan jarak aman (*margin*) antara titik-titik data terdekat dari kelas `0` dan kelas `1` yang disebut *support vectors*. Dengan menggunakan *kernel trick* **Radial Basis Function (RBF)**, fitur teks dipetakan secara implisit ke ruang berdimensi lebih tinggi sehingga model mampu membentuk batas keputusan melengkung (*non-linear*).
 

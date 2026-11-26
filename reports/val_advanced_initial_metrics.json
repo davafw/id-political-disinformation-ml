@@ -1,0 +1,13 @@
+{
+  "model": "Kernel SVM - RBF (Advanced Initial)",
+  "train_accuracy": 0.9985,
+  "train_f1": 0.9977,
+  "val_accuracy": 0.982,
+  "val_precision": 0.9762,
+  "val_recall": 0.9679,
+  "val_f1": 0.972,
+  "val_roc_auc": 0.9971,
+  "train_time_sec": 97.07,
+  "val_infer_time_sec": 60.5096,
+  "n_support_vectors": 5846
+}

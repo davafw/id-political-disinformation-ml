@@ -1,0 +1,12 @@
+{
+  "model": "Logistic Regression (Baseline)",
+  "train_accuracy": 0.9836,
+  "train_f1": 0.9747,
+  "val_accuracy": 0.9767,
+  "val_precision": 0.957,
+  "val_recall": 0.9714,
+  "val_f1": 0.9641,
+  "val_roc_auc": 0.9958,
+  "train_time_sec": 0.347,
+  "val_infer_time_sec": 0.0214
+}

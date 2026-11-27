@@ -347,7 +347,7 @@ Dataset teks berita politik kami telah direpresentasikan menjadi matriks TF-IDF 
 - Mampu membentuk batas keputusan *non-linear* melalui *kernel* RBF.
 
 **Kelemahan:**
-- Waktu pelatihan jauh lebih lambat (`86,941` detik) dibandingkan model linear parametrik karena kompleksitas komputasi kernel pada $18.545$ sampel latih dan penyimpanan $5.846$ *support vectors*.
+- Waktu pelatihan jauh lebih lambat (`97,070` detik) dibandingkan model linear parametrik karena kompleksitas komputasi kernel pada $18.545$ sampel latih dan penyimpanan $5.846$ *support vectors*.
 - Bobot fitur pada *kernel* RBF tidak dapat diinterpretasikan secara langsung per kata seperti koefisien Logistic Regression.
 - Sensitif terhadap pemilihan *hyperparameter* `C` dan `gamma`.
 
@@ -383,7 +383,7 @@ y_val_pred_svm = model_advanced.predict(X_val_tfidf)
 - **Validation Recall:** `0.9679`
 - **Validation F1-Score:** `0.9720`
 - **Validation ROC-AUC:** `0.9971`
-- **Jumlah Support Vectors:** `5.846` | **Training Time:** `86.941` detik | **Validation Inference Time:** `55.0658` detik
+- **Jumlah Support Vectors:** `5.846` | **Training Time:** `97.070` detik | **Validation Inference Time:** `60.5096` detik
 
 ![Confusion Matrix Validation Advanced SVM](reports/figures/fig5_cm_val_advanced_svm.png)
 

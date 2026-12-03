@@ -402,29 +402,32 @@ Pada parameter awal, **Kernel SVM (RBF)** unggul dibandingkan **Logistic Regress
 #### 6.2.4 Optimization: Hyperparameter Tuning  **[O]**
 
 **Parameter yang digunakan:**
-```
-[Tuliskan parameter penting, contoh:]
-- n_estimators: 100
-- max_depth: 10
-- learning_rate: 0.1
-- min_samples_split: 2
+```text
+- kernel: 'rbf'
+- C: 3.0 (hasil terbaik CV; default awal: 1.0)
+- gamma: 0.5 (hasil terbaik CV; default awal: 'scale')
+- class_weight: 'balanced'
+- random_state: 42
 ```
 
-**Hyperparameter Tuning (WAJIB minimal 1 metode sederhana):**
-- Metode: [Grid Search / Random Search / Bayesian Optimization]
-- Search space: [rentang parameter yang dicoba]
-- Skema validasi: [k-fold CV / validation set]
-- Best parameters: [...]
-- Skor validasi sebelum vs sesudah tuning: [...]
+**Hyperparameter Tuning:**
+- Metode: Grid Search (`GridSearchCV` dibungkus dalam `Pipeline(TfidfVectorizer -> SVC)` agar vektorisasi TF-IDF di-`fit` ulang secara independen di tiap *fold* tanpa *data leakage*)
+- Search space: `C: [0.5, 1.0, 3.0]` dan `gamma: ['scale', 0.5]` (total 6 kombinasi kandidat)
+- Skema validasi: 3-Fold `StratifiedKFold` (`random_state=42`) pada *training set* (`18.545` baris) dengan `scoring='f1'`, lalu dievaluasi pada *validation set* (`6.182` baris)
+- Best parameters: `{'clf__C': 3.0, 'clf__gamma': 0.5}`
+- Skor validasi sebelum vs sesudah tuning: Sebelum tuning (`C=1.0, gamma='scale'`): Val Accuracy = `0.9820`, Val F1-Score = `0.9720` | Sesudah tuning (`C=3.0, gamma=0.5`): Val Accuracy = `0.9806`, Val F1-Score = `0.9697` (Best CV F1 = `0.9644`). Meski skor rata-rata CV naik tipis, Val F1 turun `-0.0023` karena `C=3.0` memperlemah regularisasi (`Train F1 = 0.9994`), sehingga parameter awal `C=1.0, gamma='scale'` terbukti sudah berada di titik generalisasi yang optimal.
 
 #### 6.2.5 Kontrol Overfitting  **[O]**
-[Jelaskan regularisasi/pembatasan kompleksitas yang dipakai, misal: max_depth, min_samples_leaf, early stopping pada boosting]
+Pengendalian *overfitting* pada Kernel SVM dilakukan dengan membatasi rentang parameter regularisasi `C` (`0.5`–`3.0`) agar margin tidak terlalu kaku mengikuti *noise*, mengatur lebar kernel `gamma` (`'scale'` dan `0.5`) supaya batas keputusan non-linear tetap halus, serta membatasi dimensi kosakata TF-IDF (`max_features=10000`, `min_df=3`) di dalam `Pipeline` CV dengan simpangan baku skor antar-*fold* yang sangat stabil (`std_test_score` = `0.0017`–`0.0028`).
 
 #### 6.2.6 Hasil Model  **[O → P]**
 
-**[Tuliskan hasil pada validation set; evaluasi akhir dijelaskan di Bab 7]**
+Hasil evaluasi Model 2 (Kernel SVM — Tuned) pada **Validation Set (`6.182` sampel: `4.190` Fakta, `1.992` Hoaks)**:
+- **Train F1-Score:** `0.9994` | **Validation F1-Score:** `0.9697` (*Generalization Gap*: `0.0297`)
+- **Validation Accuracy:** `0.9806` | **Precision:** `0.9761` | **Recall:** `0.9634` | **ROC-AUC:** `0.9973`
+- **Confusion Matrix Validation Set:** `4.143` True Negative, `47` False Positive, `73` False Negative, dan `1.919` True Positive (total waktu tuning: `1586.62` detik).
 
----
+![Confusion Matrix Validation SVM Tuned](reports/figures/fig8_cm_val_advanced_svm_tuned.png)
 
 ### 6.3 Model 3 — Deep Learning Model (WAJIB)
 

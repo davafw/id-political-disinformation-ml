@@ -1,0 +1,31 @@
+{
+  "model": "Kernel SVM - RBF (Tuned)",
+  "search_space": {
+    "clf__C": [
+      0.5,
+      1.0,
+      3.0
+    ],
+    "clf__gamma": [
+      "scale",
+      0.5
+    ]
+  },
+  "cv_scheme": "3-Fold StratifiedKFold (scoring=f1)",
+  "best_params": {
+    "clf__C": 3.0,
+    "clf__gamma": 0.5
+  },
+  "best_cv_f1": 0.9644,
+  "train_f1_before": 0.9977,
+  "val_acc_before": 0.982,
+  "val_f1_before": 0.972,
+  "train_f1_after": 0.9994,
+  "val_acc_after": 0.9806,
+  "val_precision_after": 0.9761,
+  "val_recall_after": 0.9634,
+  "val_f1_after": 0.9697,
+  "val_roc_auc_after": 0.9973,
+  "generalization_gap_f1": 0.0297,
+  "tuning_time_sec": 1586.62
+}

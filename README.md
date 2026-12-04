@@ -314,14 +314,14 @@ y_val_pred = model_baseline.predict(X_val_tfidf)
 
 #### 6.1.5 Hasil Awal  **[O → P]**
 
-Hasil evaluasi Model 1 (*Baseline*) pada **Validation Set** (*Test Set* tidak disentuh):
-- **Train Accuracy / Train F1:** `[ISI]` / `[ISI]` *(untuk memantau gap overfitting)*
-- **Validation Accuracy:** `[ISI]`
-- **Validation Precision:** `[ISI]`
-- **Validation Recall:** `[ISI]`
-- **Validation F1-Score:** `[ISI]`
-- **Validation ROC-AUC:** `[ISI]`
-- **Training Time:** `[ISI]` detik
+Hasil evaluasi Model 1 (*BASELINE: LOGISTIC REGRESSION*) pada **Validation Set** (*Test Set* tidak disentuh):
+- **Train Accuracy / Train F1:** `0.9836` / `0.9747` *(untuk memantau gap overfitting)*
+- **Validation Accuracy:** `0.9767`
+- **Validation Precision:** `0.957`
+- **Validation Recall:** `0.9714`
+- **Validation F1-Score:** `0.9641`
+- **Validation ROC-AUC:** `0.9958`
+- **Training Time:** `0.347` detik
 
 ![Confusion Matrix Validation Baseline](reports/figures/fig4_cm_val_baseline_logreg.png)
 
@@ -433,10 +433,10 @@ Hasil evaluasi Model 2 (Kernel SVM — Tuned) pada **Validation Set (`6.182` sam
 
 #### 6.3.1 Deskripsi Model  **[M]**
 
-**Nama Model:** [Nama arsitektur, misal: CNN / LSTM / MLP]
+**Nama Model:** Neural Network Sederhana (`Embedding + GlobalAveragePooling1D + 2 Dense Hidden Layers`
 
 ** (Centang) Jenis Deep Learning: **
-- [ ] Multilayer Perceptron (MLP) - untuk tabular
+- [x] Multilayer Perceptron (MLP) - untuk tabular
 - [ ] Convolutional Neural Network (CNN) - untuk image
 - [ ] Recurrent Neural Network (LSTM/GRU) - untuk sequential/text
 - [ ] Transfer Learning - untuk image
@@ -445,38 +445,36 @@ Hasil evaluasi Model 2 (Kernel SVM — Tuned) pada **Validation Set (`6.182` sam
 - [ ] Neural Collaborative Filtering - untuk recommender
 
 **Alasan Pemilihan:**  
-[Mengapa arsitektur ini cocok untuk dataset Anda?]
+Sesuai konsep dasar *Neural Network* yang dipelajari di perkuliahan, arsitektur *Embedding + Dense Layers* (MLP pada ruang *embedding*) dipilih karena mampu mempelajari representasi vektor padat (*learned vector embeddings*) untuk 10.000 kosakata secara otomatis selama proses *backpropagation*, bukan sekadar menghitung frekuensi mentah seperti *Bag-of-Words*. Selain itu, arsitektur dengan 2 *hidden layers* (`Dense 64 -> Dense 32`) memenuhi syarat minimum *deep learning*, cukup ringan untuk dieksperimenkan secara sistematis di Google Colab, serta mudah didiagnosis perilaku *loss* dan *overfitting*-nya.
 
 #### 6.3.2 Arsitektur Model, Hypothesis Space & Inductive Bias  **[M]**
 
-**Inductive bias arsitektur:** [misal: CNN → lokalitas & translation invariance; LSTM → ketergantungan sekuensial; MLP → tanpa asumsi struktur]  
-**Hypothesis space:** [kapasitas model: jumlah layer, unit, parameter]
+- **Inductive bias arsitektur:** Lapisan *Embedding* mengasumsikan kata-kata dengan fungsi semantik serupa dalam konteks berita politik akan menempati posisi vektor yang berdekatan di ruang 64 dimensi. Lapisan `GlobalAveragePooling1D` mengasumsikan makna keseluruhan dokumen dapat direpresentasikan oleh rata-rata vektor seluruh katanya (*permutation-invariant*, belum memodelkan urutan kata secara sekuensial), lalu dua lapisan `Dense` (ReLU) membentuk kombinasi non-linear dari fitur semantik tersebut.
+- **Hypothesis space:** Himpunan seluruh fungsi komposisi non-linear berlapis ($h_W = g_{W_2} \circ f_{W_1}$) yang diparameterisasi oleh **646.273 parameter terlatih** (matriks *embedding* $10.000 \times 64$ + bobot dan bias dua *hidden layers* + *output sigmoid*).
 
 **Deskripsi Layer:**
+```text
+1. Input Layer            : shape (150,) — urutan indeks token kata
+2. Embedding              : vocab_size=10.000, output_dim=64 (640.000 params)
+3. GlobalAveragePooling1D : merata-ratakan tensor (150, 64) -> vektor (64,) (0 params)
+4. Dense (Hidden Layer 1) : 64 units, activation='relu' (4.160 params)
+5. Dropout                : rate=0.4 (0 params)
+6. Dense (Hidden Layer 2) : 32 units, activation='relu' (2.080 params)
+7. Dropout                : rate=0.3 (0 params)
+8. Dense (Output Layer)   : 1 unit, activation='sigmoid' (33 params)
 
-[Jelaskan arsitektur secara detail atau buat tabel]
-
-**Contoh:**
-```
-1. Input Layer: shape (224, 224, 3)
-2. Conv2D: 32 filters, kernel (3,3), activation='relu'
-3. MaxPooling2D: pool size (2,2)
-4. Conv2D: 64 filters, kernel (3,3), activation='relu'
-5. MaxPooling2D: pool size (2,2)
-6. Flatten
-7. Dense: 128 units, activation='relu'
-8. Dropout: 0.5
-9. Dense: 10 units, activation='softmax'
-
-Total parameters: [jumlah]
-Trainable parameters: [jumlah]
+Total parameters     : 646,273
+Trainable parameters : 646,273
+Non-trainable params : 0
 ```
 
 #### 6.3.3 Input & Preprocessing Khusus  **[M]**
 
-**Input shape:** [Sebutkan dimensi input]  
-**Preprocessing khusus untuk DL:**
-- [Sebutkan preprocessing khusus seperti normalisasi, augmentasi, dll.]
+- **Input shape:** `(150,)` berupa vektor bilangan bulat (*integer sequence*) hasil tokenisasi sepanjang 150 token per artikel.
+- **Preprocessing khusus untuk DL:**
+  1. **Tokenisasi (`Tokenizer`):** Mengonversi teks bersih menjadi indeks integer dengan batas `num_words=10000` dan token `<OOV>` untuk kata di luar kamus; di-`fit_on_texts` **hanya pada *training set*** untuk mencegah *data leakage*.
+  2. **Sequence Padding & Truncation (`pad_sequences`):** Menyamakan panjang seluruh teks menjadi tepat `maxlen=150` token dengan *post-padding* (menambahkan angka `0` di akhir teks pendek) dan *post-truncating* (memotong teks yang lebih dari 150 kata) berdasarkan hasil EDA distribusi panjang kata.
+  3. **Class Weighting:** Menerapkan `class_weight` hasil hitungan dari `y_train` saat `model.fit()` untuk mengompensasi ketimpangan kelas (~2:1).
 
 #### 6.3.4 Optimization: Konfigurasi Training  **[O]**
 
@@ -530,6 +528,10 @@ history = model_dl.fit(
     callbacks=[early_stopping]
 )
 ```
+**Hasil Sanity Check Awal (5 Epoch Pertama):**
+- Model berjalan *end-to-end* tanpa error dengan *training loss* menurun konsisten dari `0.2586 ` pada epoch 1 menjadi `0.0365 ` pada epoch 5 (Validation Accuracy awal: `0.9173`, waktu komputasi: `18.39` detik).
+
+![Sanity Check DL](reports/figures/fig7_dl_sanity_check.png)
 
 #### 6.3.6 Training Process & Diagnosis Optimasi  **[O]**
 
@@ -555,8 +557,29 @@ history = model_dl.fit(
 
 #### 6.3.7 Model Summary
 ```
-[Paste model.summary() output atau rangkuman arsitektur]
-```
+Model: "NewsDisinfo_NeuralNet_v1"
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
+┃ Layer (type)                    ┃ Output Shape           ┃       Param # ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
+│ word_embedding (Embedding)      │ (None, 150, 64)        │       640,000 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ global_avg_pooling              │ (None, 64)             │             0 │
+│ (GlobalAveragePooling1D)        │                        │               │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ dense_hidden_1 (Dense)          │ (None, 64)             │         4,160 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ dropout_1 (Dropout)             │ (None, 64)             │             0 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ dense_hidden_2 (Dense)          │ (None, 32)             │         2,080 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ dropout_2 (Dropout)             │ (None, 32)             │             0 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ output_sigmoid (Dense)          │ (None, 1)              │            33 │
+└─────────────────────────────────┴────────────────────────┴───────────────┘
+ Total params: 646,273 (2.47 MB)
+ Trainable params: 646,273 (2.47 MB)
+ Non-trainable params: 0 (0.00 B)
+
 
 ---
 

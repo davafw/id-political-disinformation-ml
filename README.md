@@ -325,7 +325,7 @@ Hasil evaluasi Model 1 (*BASELINE: LOGISTIC REGRESSION*) pada **Validation Set**
 
 ![Confusion Matrix Validation Baseline](reports/figures/fig4_cm_val_baseline_logreg.png)
 
-**Catatan Awal Baseline:** Model *baseline* mampu dilatih sangat cepat (`< 5` detik) dan menunjukkan bobot kata positif tertinggi pada kosakata bernada klaim/provokatif (seperti `[ISI 3 CONTOH KATA DARI SEL 3]`), menandakan pembersihan tag media dan penyamaran entitas di Minggu 2 berhasil mencegah *shortcut learning*.
+**Catatan Awal Baseline:** Model *baseline* mampu dilatih sangat cepat (`< 5` detik) dan menunjukkan bobot kata positif tertinggi pada kosakata bernada klaim/provokatif , menandakan pembersihan tag media dan penyamaran entitas di Minggu 2 berhasil mencegah *shortcut learning*.
 
 ---
 

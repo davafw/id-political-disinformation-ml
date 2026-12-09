@@ -1,0 +1,18 @@
+# Dataset mentah & olahan berukuran besar (diunduh otomatis via kagglehub)
+data/
+dataset/
+*.xlsx
+*.csv
+!reports/*.csv
+
+# File checkpoint eksperimen sementara & model ML besar
+model/dl_exp*.keras
+model/dl_final_eval_best.keras
+model/*svm*.pkl
+
+# Cache Python & Virtual Environment
+__pycache__/
+.venv/
+venv/
+.ipynb_checkpoints/
+.DS_Store

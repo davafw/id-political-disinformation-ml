@@ -1,0 +1,10 @@
+{
+  "exp_id": "Exp-3 (Smooth Batch)",
+  "file_tag": "exp3",
+  "embed_dim": 32,
+  "lr": 0.0003,
+  "batch_size": 128,
+  "d1": 0.5,
+  "d2": 0.4,
+  "l2": 0.0001
+}

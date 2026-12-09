@@ -364,7 +364,9 @@ Perbandingan hasil Model 1 (*Logistic Regression*) sebelum dan sesudah tuning pa
 
 ![Confusion Matrix Validation Baseline](reports/figures/fig4_cm_val_baseline_logreg.png)
 
-**Catatan Analisis Baseline:** Tuning menaikkan `Val F1-Score` sebesar `+0.53%` dan `Val Precision` sebesar `+1.19%` (menekan *false positive*), dengan catatan *generalization gap* sedikit melebar karena regularisasi lebih longgar (`C=10.0`). Selain itu, audit bobot koefisien kata pada `03_model_design_baseline_ml.ipynb` menemukan anomali berupa munculnya token `"nan"` (bobot `+11.7595`, berasal dari sel narasi kosong yang terkonversi menjadi string) dan kata `"hoax"` (`+4.1293`) di daftar fitur teratas—temuan penting ini dicatat sebagai dasar iterasi pembersihan fitur pada tahap evaluasi (Bab 7.5).
+**Catatan Analisis Baseline:** 
+Tuning menaikkan `Val F1-Score` sebesar `+0.53%` dan `Val Precision` sebesar `+1.19%` (menekan *false positive*), dengan catatan *generalization gap* sedikit melebar karena regularisasi lebih longgar (`C=10.0`). Selain itu, audit bobot koefisien kata pada `03_model_design_baseline_ml.ipynb` menemukan anomali berupa munculnya token `"nan"` (bobot `+11.7595`, berasal dari sel narasi kosong yang terkonversi menjadi string) dan kata `"hoax"` (`+4.1293`) di daftar fitur teratas—temuan penting ini dicatat sebagai dasar iterasi pembersihan fitur pada tahap evaluasi (Bab 7.5).
+
 ---
 
 ### 6.2 Model 2 — ML / Advanced Model

@@ -1,5 +1,6 @@
 import os
 import re
+import random
 import pickle
 import numpy as np
 import streamlit as st
@@ -14,18 +15,58 @@ st.set_page_config(
     layout="centered"
 )
 
-# --- STYLING MINIMALIS BIRU-PUTIH ---
+# --- STYLING MODERN KONTRAS TINGGI (AMAN DI DARK MODE & LIGHT MODE) ---
 st.markdown("""
 <style>
-    .main-title { color: #0B5ED7; font-weight: 700; margin-bottom: 0.2rem; }
-    .subtitle { color: #5C6B7A; font-size: 0.95rem; margin-bottom: 1.5rem; }
+    .main-title {
+        color: #38BDF8 !important;
+        font-weight: 700;
+        margin-bottom: 0.2rem;
+    }
+    .subtitle {
+        color: #94A3B8 !important;
+        font-size: 0.95rem;
+        margin-bottom: 1.4rem;
+    }
     .result-box-fact {
-        background-color: #E8F4FD; border-left: 5px solid #0B5ED7;
-        padding: 1rem 1.2rem; border-radius: 8px; margin-top: 1rem;
+        background-color: #0D253F !important;
+        border: 1px solid #1E4E79;
+        border-left: 6px solid #38BDF8 !important;
+        padding: 1.2rem 1.4rem;
+        border-radius: 10px;
+        margin-top: 1rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+    .result-box-fact h3 {
+        color: #38BDF8 !important;
+        margin: 0 0 0.4rem 0 !important;
+        font-size: 1.25rem !important;
+    }
+    .result-box-fact p, .result-box-fact b {
+        color: #F0F9FF !important;
+        margin: 0 !important;
+        font-size: 1rem !important;
     }
     .result-box-hoax {
-        background-color: #FDECEC; border-left: 5px solid #DC3545;
-        padding: 1rem 1.2rem; border-radius: 8px; margin-top: 1rem;
+        background-color: #3B1219 !important;
+        border: 1px solid #7F1D1D;
+        border-left: 6px solid #F87171 !important;
+        padding: 1.2rem 1.4rem;
+        border-radius: 10px;
+        margin-top: 1rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+    .result-box-hoax h3 {
+        color: #FCA5A5 !important;
+        margin: 0 0 0.4rem 0 !important;
+        font-size: 1.25rem !important;
+    }
+    .result-box-hoax p, .result-box-hoax b {
+        color: #FEF2F2 !important;
+        margin: 0 !important;
+        font-size: 1rem !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -48,6 +89,85 @@ POLITICAL_ENTITIES = [
     r'\banies baswedan\b', r'\banies\b', r'\bganjar pranowo\b', r'\bganjar\b',
     r'\bgibran\b', r'\bmegawati\b', r'\broy suryo\b', r'\bmahfud\b',
     r'\bugm\b', r'\bpdip\b', r'\bgerindra\b', r'\bgolkar\b', r'\bnasdem\b'
+]
+
+# --- BANK CONTOH ARTIKEL BERDASARKAN POLA DATASET ---
+FACT_SAMPLES = [
+    (
+        "Partai Demokrat Gelar Rapimnas Hari Ini: Bahas Kenaikan Harga BBM hingga Capres",
+        "Dewan Pimpinan Pusat menggelar rapat pimpinan nasional bersama pengurus daerah untuk membahas "
+        "agenda konsolidasi organisasi, evaluasi kebijakan ekonomi nasional, serta persiapan tahapan "
+        "pemilihan umum mendatang sesuai aturan Komisi Pemilihan Umum."
+    ),
+    (
+        "Nadiem: Guru Harusnya Dukung Aturan Tunjangan di RUU Sisdiknas",
+        "Menteri Pendidikan Kebudayaan Riset dan Teknologi menyampaikan penjelasan resmi dalam rapat "
+        "kerja bersama Komisi X DPR RI terkait skema tunjangan profesi guru serta harmonisasi regulasi "
+        "pendidikan nasional agar lebih merata bagi seluruh tenaga pendidik."
+    ),
+    (
+        "Jokowi Umumkan Jadwal Pemilu 2024, Pemerintah Pastikan Anggaran Siap",
+        "Presiden menyampaikan keterangan pers usai rapat terbatas di Istana Merdeka mengenai kesiapan "
+        "tahapan penyelenggaraan pemilu serentak, dukungan anggaran negara, serta koordinasi antar "
+        "kementerian dan lembaga terkait."
+    ),
+    (
+        "Benny K Harman: Banyak Tokoh Bahas Dinamika Koalisi Jelang Pendaftaran",
+        "Anggota Komisi III DPR RI menilai komunikasi politik lintas partai masih berlangsung cair "
+        "menjelang masa pendaftaran calon presiden dan wakil presiden, seraya menekankan pentingnya "
+        "gagasan kebijakan publik yang konkret bagi masyarakat."
+    ),
+    (
+        "KPU Finalisasi Daftar Pemilih Tetap dan Simulasi Pemungutan Suara di Daerah",
+        "Komisi Pemilihan Umum menggelar rapat pleno terbuka bersama Badan Pengawas Pemilu dan perwakilan "
+        "partai politik guna memastikan akurasi data pemilih serta kesiapan logistik pemungutan suara "
+        "di tingkat kabupaten dan kota."
+    ),
+    (
+        "DPR RI dan Pemerintah Sepakati Rancangan Anggaran Pendapatan dan Belanja Negara",
+        "Badan Anggaran DPR bersama Kementerian Keuangan menyelesaikan pembahasan tingkat pertama "
+        "terkait postur belanja negara tahun depan, termasuk alokasi sektor kesehatan, infrastruktur "
+        "dasar, serta bantuan sosial tepat sasaran."
+    ),
+]
+
+HOAX_SAMPLES = [
+    (
+        "GEGER!! Video Bukti Rahasia Ijazah Palsu Dibongkar Akun Facebook Viral Hari Ini",
+        "Beredar foto dan video unggahan akun facebook yang mengklaim bukti rahasia terbongkar malam ini, "
+        "katanya seluruh pejabat panik dan meminta rakyat segera menyebarkan tautan artikel ini ke semua "
+        "grup whatsapp sebelum dihapus!"
+    ),
+    (
+        "VIRAL!! Foto Surat Rahasia Presiden Resmikan Pembubaran Partai Malam Ini",
+        "Beredar tangkapan layar foto dan unggahan di akun facebook serta kanal youtube yang mengklaim "
+        "surat keputusan rahasia sudah ditandatangani diam-diam. Video amatir berdurasi pendek ini "
+        "memicu kehebohan warganet dan disebut sengaja disembunyikan media."
+    ),
+    (
+        "BREAKING NEWS!! Istana Gempar, Rekaman Video Pengakuan Mengejutkan Beredar Luas",
+        "Sebuah akun facebook mengunggah video dan potongan foto yang diklaim sebagai rekaman rahasia "
+        "pengunduran diri mendadak sejumlah menteri. Unggahan artikel provokatif tersebut telah dibagikan "
+        "ribuan kali dengan narasi yang mengajak masyarakat segera turun ke jalan."
+    ),
+    (
+        "WASPADA!! Kartu Suara Pemilu Sudah Tercoblos di Gudang Rahasia, Cek Fotonya",
+        "Beredar foto tumpukan kotak suara di sebuah grup facebook dengan klaim bahwa jutaan surat suara "
+        "telah dicoblos secara ilegal untuk memenangkan pasangan calon tertentu. Video pendek yang diunggah "
+        "akun tidak dikenal ini ramai dibagikan tanpa sumber resmi."
+    ),
+    (
+        "TERBONGKAR!! Akun Facebook Ungkap Dana Bantuan Tunai 50 Juta Khusus Pendukung",
+        "Sebuah artikel dan tautan video viral beredar di media sosial mengklaim pemerintah membagikan "
+        "dana bantuan tunai puluhan juta rupiah secara diam-diam menjelang pemilihan umum. Warganet "
+        "diminta membagikan foto unggahan tersebut agar bisa mendaftar."
+    ),
+    (
+        "HEBOH!! Beredar Video Pejabat Tertangkap Tangan Bawa Koper Uang Asing di Bandara",
+        "Unggahan foto dan video pendek di akun facebook mengklaim aparat baru saja menangkap tokoh "
+        "politik nasional membawa koper berisi uang asing. Narasi dalam unggahan tersebut menuduh media "
+        "arus utama dibayar untuk menutupi peristiwa tersebut."
+    ),
 ]
 
 @st.cache_resource
@@ -80,6 +200,39 @@ def clean_and_mask_text(text: str, stop_id: set) -> str:
     tokens = [w for w in text.split() if w not in stop_id and len(w) > 2]
     return " ".join(tokens)
 
+# --- INISIALISASI STATE & CALLBACK ACAK TANPA BERULANG ---
+if "judul_input" not in st.session_state:
+    st.session_state.judul_input = ""
+if "isi_input" not in st.session_state:
+    st.session_state.isi_input = ""
+if "sample_info" not in st.session_state:
+    st.session_state.sample_info = ""
+
+def pick_sample(category: str):
+    pool = FACT_SAMPLES if category == "fact" else HOAX_SAMPLES
+    idx_key = f"last_{category}_idx"
+    last_idx = st.session_state.get(idx_key, -1)
+    candidates = [i for i in range(len(pool)) if i != last_idx]
+    new_idx = random.choice(candidates)
+    st.session_state[idx_key] = new_idx
+    st.session_state.judul_input, st.session_state.isi_input = pool[new_idx]
+    label_txt = "Berita Fakta" if category == "fact" else "Narasi Hoaks"
+    st.session_state.sample_info = f"Menampilkan contoh **{label_txt} #{new_idx + 1}** dari {len(pool)} (klik lagi untuk ganti acak)."
+
+def pick_random_blind():
+    all_samples = [("fact", i, s) for i, s in enumerate(FACT_SAMPLES)] + [("hoax", i, s) for i, s in enumerate(HOAX_SAMPLES)]
+    last_pair = st.session_state.get("last_blind_pair", None)
+    candidates = [item for item in all_samples if (item[0], item[1]) != last_pair]
+    cat, idx, sample = random.choice(candidates)
+    st.session_state["last_blind_pair"] = (cat, idx)
+    st.session_state.judul_input, st.session_state.isi_input = sample
+    st.session_state.sample_info = "🎲 Contoh diacak bebas dari bank artikel — silakan klik **Analisis Teks** untuk menguji model!"
+
+def clear_inputs():
+    st.session_state.judul_input = ""
+    st.session_state.isi_input = ""
+    st.session_state.sample_info = ""
+
 # --- HEADER ---
 st.markdown('<h1 class="main-title">🛡️ Penyaring Awal Disinformasi Politik Indonesia</h1>', unsafe_allow_html=True)
 st.markdown(
@@ -110,34 +263,19 @@ with st.sidebar:
         "berbasis pola bahasa, bukan penentu kebenaran faktual mutlak. Verifikasi manusia tetap diperlukan."
     )
 
-# --- CONTOH TEKS SIAP KLIK UNTUK DEMO ---
-SAMPLE_FACT = (
-    "Partai Demokrat Gelar Rapimnas Hari Ini Bahas Agenda Politik Nasional",
-    "Dewan Pimpinan Pusat menggelar rapat pimpinan nasional bersama pengurus daerah untuk membahas "
-    "agenda konsolidasi organisasi, evaluasi kebijakan publik, serta persiapan tahapan pemilu mendatang "
-    "sesuai aturan yang berlaku di Komisi Pemilihan Umum."
-)
-SAMPLE_HOAX = (
-    "GEGER!! Video Bukti Rahasia Ijazah Palsu Dibongkar Akun Facebook Viral Hari Ini",
-    "Beredar foto dan video di akun facebook yang mengklaim bukti rahasia terbongkar malam ini, "
-    "sebarkan ke semua grup whatsapp sebelum dihapus pemerintah dan media besar!"
-)
+# --- TOMBOL CONTOH BERGANTI-GANTI (CALLBACK) ---
+col1, col2, col3, col4 = st.columns(4)
+with col1:
+    st.button("📰 Fakta (Acak)", on_click=pick_sample, args=("fact",), use_container_width=True)
+with col2:
+    st.button("⚠️ Hoaks (Acak)", on_click=pick_sample, args=("hoax",), use_container_width=True)
+with col3:
+    st.button("🎲 Acak Bebas", on_click=pick_random_blind, use_container_width=True)
+with col4:
+    st.button("🧹 Bersihkan", on_click=clear_inputs, use_container_width=True)
 
-if "judul_input" not in st.session_state:
-    st.session_state.judul_input = ""
-if "isi_input" not in st.session_state:
-    st.session_state.isi_input = ""
-
-col_btn1, col_btn2, col_btn3 = st.columns(3)
-with col_btn1:
-    if st.button("📰 Contoh Berita Fakta", use_container_width=True):
-        st.session_state.judul_input, st.session_state.isi_input = SAMPLE_FACT
-with col_btn2:
-    if st.button("⚠️ Contoh Narasi Hoaks", use_container_width=True):
-        st.session_state.judul_input, st.session_state.isi_input = SAMPLE_HOAX
-with col_btn3:
-    if st.button("🧹 Bersihkan Teks", use_container_width=True):
-        st.session_state.judul_input, st.session_state.isi_input = "", ""
+if st.session_state.sample_info:
+    st.caption(st.session_state.sample_info)
 
 # --- FORM INPUT ---
 judul = st.text_input("Judul Berita / Unggahan", key="judul_input", placeholder="Masukkan judul berita...")
@@ -162,7 +300,7 @@ if st.button("🔍 Analisis Teks", type="primary", use_container_width=True):
             st.markdown(
                 f'<div class="result-box-hoax">'
                 f'<h3>⚠️ Terindikasi Provokatif / Disinformasi (Hoaks)</h3>'
-                f'<p>Probabilitas Hoaks: <b>{prob_hoax*100:.2f}%</b> | Probabilitas Fakta: <b>{prob_fact*100:.2f}%</b></p>'
+                f'<p>Probabilitas Hoaks: <b>{prob_hoax*100:.2f}%</b> &nbsp;|&nbsp; Probabilitas Fakta: <b>{prob_fact*100:.2f}%</b></p>'
                 f'</div>',
                 unsafe_allow_html=True
             )
@@ -170,7 +308,7 @@ if st.button("🔍 Analisis Teks", type="primary", use_container_width=True):
             st.markdown(
                 f'<div class="result-box-fact">'
                 f'<h3>✅ Terindikasi Berita Jurnalistik Informatif (Fakta)</h3>'
-                f'<p>Probabilitas Fakta: <b>{prob_fact*100:.2f}%</b> | Probabilitas Hoaks: <b>{prob_hoax*100:.2f}%</b></p>'
+                f'<p>Probabilitas Fakta: <b>{prob_fact*100:.2f}%</b> &nbsp;|&nbsp; Probabilitas Hoaks: <b>{prob_hoax*100:.2f}%</b></p>'
                 f'</div>',
                 unsafe_allow_html=True
             )

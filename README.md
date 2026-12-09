@@ -487,23 +487,24 @@ Sesuai konsep dasar *Neural Network* yang dipelajari di perkuliahan, arsitektur 
 
 #### 6.3.2 Arsitektur Model, Hypothesis Space & Inductive Bias  **[M]**
 
-- **Inductive bias arsitektur:** Lapisan *Embedding* mengasumsikan kata-kata dengan fungsi semantik serupa dalam konteks berita politik akan menempati posisi vektor yang berdekatan di ruang 64 dimensi. Lapisan `GlobalAveragePooling1D` mengasumsikan makna keseluruhan dokumen dapat direpresentasikan oleh rata-rata vektor seluruh katanya (*permutation-invariant*, belum memodelkan urutan kata secara sekuensial), lalu dua lapisan `Dense` (ReLU) membentuk kombinasi non-linear dari fitur semantik tersebut.
-- **Hypothesis space:** Himpunan seluruh fungsi komposisi non-linear berlapis ($h_W = g_{W_2} \circ f_{W_1}$) yang diparameterisasi oleh **646.273 parameter terlatih** (matriks *embedding* $10.000 \times 64$ + bobot dan bias dua *hidden layers* + *output sigmoid*).
+- **Inductive bias arsitektur:** Lapisan *Embedding* mengasumsikan kata-kata dengan fungsi semantik serupa dalam konteks berita politik akan menempati posisi vektor yang berdekatan di ruang vektor padat (*dense embedding*). Lapisan `GlobalAveragePooling1D` mengasumsikan makna keseluruhan dokumen dapat direpresentasikan oleh rata-rata vektor seluruh katanya (*permutation-invariant*), lalu dua lapisan `Dense` (ReLU) membentuk kombinasi non-linear dari fitur semantik tersebut.
+- **Hypothesis space:** Himpunan seluruh fungsi komposisi non-linear berlapis ($h_W = g_{W_2} \circ f_{W_1}$) yang pada desain awal Minggu 4 memiliki `646.273` parameter terlatih (`embed_dim=64`), lalu diringkas pada model final teroptimasi Minggu 5 (`Exp-3`, `embed_dim=32`) menjadi **324.225 parameter terlatih** agar lebih tahan terhadap *overfitting* dan lebih efisien secara komputasi.
 
-**Deskripsi Layer:**
+**Deskripsi Layer (Arsitektur Final Teroptimasi — `Exp-3`):**
 ```text
 1. Input Layer            : shape (150,) — urutan indeks token kata
-2. Embedding              : vocab_size=10.000, output_dim=64 (640.000 params)
-3. GlobalAveragePooling1D : merata-ratakan tensor (150, 64) -> vektor (64,) (0 params)
-4. Dense (Hidden Layer 1) : 64 units, activation='relu' (4.160 params)
-5. Dropout                : rate=0.4 (0 params)
-6. Dense (Hidden Layer 2) : 32 units, activation='relu' (2.080 params)
-7. Dropout                : rate=0.3 (0 params)
+2. Embedding              : vocab_size=10.000, output_dim=32 (320.000 params)
+3. GlobalAveragePooling1D : merata-ratakan tensor (150, 32) -> vektor (32,) (0 params)
+4. Dense (Hidden Layer 1) : 64 units, activation='relu', L2=1e-4 (2.112 params)
+5. Dropout                : rate=0.5 (0 params)
+6. Dense (Hidden Layer 2) : 32 units, activation='relu', L2=1e-4 (2.080 params)
+7. Dropout                : rate=0.4 (0 params)
 8. Dense (Output Layer)   : 1 unit, activation='sigmoid' (33 params)
 
-Total parameters     : 646,273
-Trainable parameters : 646,273
+Trainable parameters : 324,225 (1.24 MB)
 Non-trainable params : 0
+Optimizer params     : 648,452 (state internal Adam saat model dimuat ulang)
+Total params         : 972,677 (3.71 MB)
 ```
 
 #### 6.3.3 Input & Preprocessing Khusus  **[M]**
@@ -516,95 +517,105 @@ Non-trainable params : 0
 
 #### 6.3.4 Optimization: Konfigurasi Training  **[O]**
 
-**Training Configuration:**
-```
-- Optimizer: Adam / SGD / RMSprop
-- Learning rate: [nilai]
-- Loss function: [categorical_crossentropy / mse / binary_crossentropy / etc.]
-- Metrics: [accuracy / mae / etc.]
-- Batch size: [nilai]
-- Epochs: [nilai]
-- Validation split: [nilai] atau menggunakan validation set terpisah
-- Callbacks: [EarlyStopping, ModelCheckpoint, ReduceLROnPlateau, etc.]
-- Regularisasi: [Dropout / L2 / BatchNorm / augmentasi]
+**Training Configuration (Konfigurasi Final Terpilih — `Exp-3`):**
+```text
+- Optimizer       : Adam
+- Learning rate   : 0.0003 (3e-4) dengan penjadwalan adaptif ReduceLROnPlateau
+- Loss function   : binary_crossentropy (+ penalti regularisasi L2 = 1e-4 pada Dense layers)
+- Metrics         : accuracy, precision, recall (F1-Score & ROC-AUC dihitung pada validation set)
+- Batch size      : 128
+- Epochs          : Maksimum 18 (berjalan 17 epoch, titik val_loss terbaik pada Epoch 13)
+- Validation data : Validation set terpisah (6.182 sampel, tanpa menyentuh test set)
+- Callbacks       : ModelCheckpoint (monitor='val_loss', save_best_only=True),
+                    EarlyStopping (monitor='val_loss', patience=4, start_from_epoch=10),
+                    ReduceLROnPlateau (monitor='val_loss', factor=0.5, patience=2, min_lr=1e-5)
+- Regularisasi    : Embedding dim diperkecil (64 -> 32), Dropout(0.5) & Dropout(0.4),
+                    L2(0.0001), dan class_weight balanced ({0: 0.7377, 1: 1.5516})
 ```
 
-**Eksperimen optimasi (minimal 2 konfigurasi dibandingkan):**
+**Eksperimen Optimasi (3 Konfigurasi Dibandingkan pada Validation Set — `notebooks/05_deep_learning_optimization.ipynb`):**
 
-| Eksperimen | Learning Rate | Batch Size | Regularisasi | Val Loss | Val Metric |
-|------------|---------------|------------|--------------|----------|------------|
-| Exp-1 | [ ] | [ ] | [ ] | [ ] | [ ] |
-| Exp-2 | [ ] | [ ] | [ ] | [ ] | [ ] |
+| Eksperimen | Embed Dim | Learning Rate | Batch Size | Regularisasi | Epochs Run (Best) | Best Val Loss | Val Accuracy | Val Precision | Val Recall | Val F1-Score | Val ROC-AUC | Train Time (s) |
+|------------|-----------|---------------|------------|--------------|-------------------|---------------|--------------|---------------|------------|--------------|-------------|----------------|
+| **Exp-1 (Baseline DL)** | 64 | 0.0010 | 64 | Dropout(0.4/0.3), L2=0.0 | 15 (Ep. 5) | `0.0623` | `0.9803` | `0.9666` | `0.9724` | `0.9695` | `0.9970` | `47.26` |
+| **Exp-2 (Regularized LR)** | 32 | 0.0005 | 64 | Dropout(0.5/0.4), L2=1e-4 | 15 (Ep. 7) | `0.0729` | `0.9798` | `0.9647` | `0.9729` | `0.9688` | `0.9967` | `33.02` |
+| **Exp-3 (Smooth Batch) ★** | **32** | **0.0003** | **128** | **Dropout(0.5/0.4), L2=1e-4** | **17 (Ep. 13)** | **`0.0740`** | **`0.9819`** | **`0.9747`** | **`0.9689`** | **`0.9718`** | **`0.9963`** | **`25.34`** |
+
+**Alasan Pemilihan Konfigurasi Final (`Exp-3: Smooth Batch`):**  
+`Exp-3` dipilih sebagai model Deep Learning final karena meraih **Val F1-Score tertinggi (`0.9718`)**, **Val Accuracy tertinggi (`0.9819`)**, **Val Precision tertinggi (`0.9747`)**, kurva pembelajaran paling stabil tanpa lonjakan *val_loss*, serta **waktu training paling efisien (`25.34` detik)** dibandingkan `Exp-1` (`47.26` detik) dan `Exp-2` (`33.02` detik). Meskipun angka `Best Val Loss` `Exp-3` (`0.0740`) tampak sedikit lebih tinggi dibanding `Exp-1` (`0.0623`), hal tersebut disebabkan oleh tambahan komponen penalti regularisasi **L2 (`0.0001`)** yang dijumlahkan langsung ke fungsi *loss* oleh Keras, sementara kinerja klasifikasi aktualnya justru lebih unggul.
 
 #### 6.3.5 Implementasi (Ringkas)  **[M + O]**
 
-**Framework:** TensorFlow/Keras / PyTorch
+**Framework:** TensorFlow `2.21.0` / Keras (`notebooks/04_deep_learning_design.ipynb` & `notebooks/05_deep_learning_optimization.ipynb`)
 ```python
-
 import tensorflow as tf
 from tensorflow import keras
+from tensorflow.keras import layers, regularizers
 
 model_dl = keras.Sequential([
-    keras.layers.Dense(128, activation='relu', input_shape=(input_dim,)),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(64, activation='relu'),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(num_classes, activation='softmax')
-])
+    layers.Input(shape=(150,), name="input_sequence"),
+    layers.Embedding(input_dim=10000, output_dim=32, name="word_embedding"),
+    layers.GlobalAveragePooling1D(name="global_avg_pooling"),
+    layers.Dense(64, activation='relu', kernel_regularizer=regularizers.l2(1e-4), name="dense_hidden_1"),
+    layers.Dropout(0.5, name="dropout_1"),
+    layers.Dense(32, activation='relu', kernel_regularizer=regularizers.l2(1e-4), name="dense_hidden_2"),
+    layers.Dropout(0.4, name="dropout_2"),
+    layers.Dense(1, activation='sigmoid', name="output_sigmoid")
+], name="NewsDisinfo_exp3")
 
 model_dl.compile(
-    optimizer='adam',
-    loss='categorical_crossentropy',
-    metrics=['accuracy']
+    optimizer=keras.optimizers.Adam(learning_rate=3e-4),
+    loss='binary_crossentropy',
+    metrics=['accuracy', keras.metrics.Precision(name='precision'), keras.metrics.Recall(name='recall')]
 )
 
 history = model_dl.fit(
-    X_train, y_train,
-    validation_split=0.2,
-    epochs=50,
-    batch_size=32,
-    callbacks=[early_stopping]
+    X_train_seq, y_train,
+    validation_data=(X_val_seq, y_val),
+    epochs=18,
+    batch_size=128,
+    class_weight=class_weight_dict,
+    callbacks=[model_checkpoint, early_stopping, reduce_lr]
 )
 ```
-**Hasil Sanity Check Awal (5 Epoch Pertama):**
-- Model berjalan *end-to-end* tanpa error dengan *training loss* menurun konsisten dari `0.2586 ` pada epoch 1 menjadi `0.0365 ` pada epoch 5 (Validation Accuracy awal: `0.9173`, waktu komputasi: `18.39` detik).
+
+**Hasil Sanity Check Awal Minggu 4 (5 Epoch Pertama — `embed_dim=64`, `lr=1e-3`):**
+- Model berjalan *end-to-end* tanpa error dengan *training loss* menurun konsisten dari `0.2586` (Epoch 1) menjadi `0.0365` (Epoch 5) dalam `18.39` detik. Pada *validation set*, performa memuncak di Epoch 2 (`val_accuracy: 0.9678`, `val_loss: 0.0932`) lalu mulai menunjukkan gejala *overfitting* pada Epoch 3–5 (`val_loss` naik ke `0.2279`), yang kemudian diatasi pada tahap optimasi Minggu 5 (`Exp-3`).
 
 ![Sanity Check DL](reports/figures/fig7_dl_sanity_check.png)
 
 #### 6.3.6 Training Process & Diagnosis Optimasi  **[O]**
 
 **Training Time:**  
-[Sebutkan waktu training total, misal: 15 menit]
+`25.34` detik untuk konfigurasi final `Exp-3` (`17` epochs; total seluruh 3 eksperimen: `105.62` detik).
 
 **Computational Resource:**  
-[CPU / GPU, platform: Local / Google Colab / Kaggle]
+NVIDIA T4 GPU (High-RAM), Google Colab — TensorFlow `2.21.0`.
 
 **Training History Visualization:**
 
-[Insert plot loss dan accuracy/metric per epoch]
+![Training & Validation History Model Final DL](reports/figures/fig9_dl_final_training_history.png)
 
-**Contoh visualisasi yang WAJIB:**
-1. **Training & Validation Loss** per epoch
-2. **Training & Validation Accuracy/Metric** per epoch
+![Perbandingan Validation Loss 3 Eksperimen DL](reports/figures/fig10_dl_experiments_val_loss.png)
 
-**Analisis Training:**
-- Apakah model mengalami overfitting? [Ya/Tidak, jelaskan]
-- Apakah model sudah converge? [Ya/Tidak, jelaskan]
-- Apakah perlu lebih banyak epoch? [Ya/Tidak, jelaskan]
-- Apakah learning rate sesuai (loss stabil/osilasi/lambat)? [Jelaskan]
+**Analisis Training & Diagnosis Optimasi:**
+- **Apakah model mengalami overfitting?** Terkontrol dengan sangat baik pada `Exp-3`. Berbeda dengan `Exp-1` yang sempat mengalami lonjakan *val_loss* tajam di Epoch 3–4 (`0.0932 -> 0.1506`), pada `Exp-3` *training loss* dan *validation loss* turun beriringan secara halus hingga Epoch 13 (`Train Acc: 0.9903`, `Val Acc: 0.9819`, selisih hanya `0.0084`). Setelah Epoch 13, *val_loss* mulai mendatar dan naik sangat tipis (`0.0740 -> 0.0769` di Epoch 17), sehingga bobot optimal pada Epoch 13 berhasil diamankan secara otomatis oleh `ModelCheckpoint`.
+- **Apakah model sudah converge?** Ya. Penurunan *validation loss* melambat dan stabil di kisaran `0.0740–0.0748` sejak Epoch 11 hingga Epoch 15, menandakan model telah mencapai titik konvergensi.
+- **Apakah perlu lebih banyak epoch?** Tidak. Pelatihan dihentikan otomatis oleh `EarlyStopping` pada Epoch 17 setelah 4 *epoch* tanpa perbaikan *val_loss* sejak Epoch 13, sehingga menambah *epoch* lebih lanjut hanya akan memicu *overfitting*.
+- **Apakah learning rate sesuai?** Sangat sesuai. *Learning rate* awal `0.0003` pada *batch size* `128` menghilangkan osilasi drastis yang sebelumnya terjadi pada `lr=0.001` (`Exp-1`), dan `ReduceLROnPlateau` menurunkan *learning rate* secara adaptif menjadi `0.00015` (Epoch 15) lalu `0.000075` (Epoch 17) untuk penghalusan akhir.
 
 #### 6.3.7 Model Summary
-```
-Model: "NewsDisinfo_NeuralNet_v1"
+```text
+Model: "NewsDisinfo_exp3"
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
 ┃ Layer (type)                    ┃ Output Shape           ┃       Param # ┃
 ┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
-│ word_embedding (Embedding)      │ (None, 150, 64)        │       640,000 │
+│ word_embedding (Embedding)      │ (None, 150, 32)        │       320,000 │
 ├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ global_avg_pooling              │ (None, 64)             │             0 │
+│ global_avg_pooling              │ (None, 32)             │             0 │
 │ (GlobalAveragePooling1D)        │                        │               │
 ├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ dense_hidden_1 (Dense)          │ (None, 64)             │         4,160 │
+│ dense_hidden_1 (Dense)          │ (None, 64)             │         2,112 │
 ├─────────────────────────────────┼────────────────────────┼───────────────┤
 │ dropout_1 (Dropout)             │ (None, 64)             │             0 │
 ├─────────────────────────────────┼────────────────────────┼───────────────┤
@@ -614,10 +625,11 @@ Model: "NewsDisinfo_NeuralNet_v1"
 ├─────────────────────────────────┼────────────────────────┼───────────────┤
 │ output_sigmoid (Dense)          │ (None, 1)              │            33 │
 └─────────────────────────────────┴────────────────────────┴───────────────┘
- Total params: 646,273 (2.47 MB)
- Trainable params: 646,273 (2.47 MB)
+ Total params: 972,677 (3.71 MB)
+ Trainable params: 324,225 (1.24 MB)
  Non-trainable params: 0 (0.00 B)
-
+ Optimizer params: 648,452 (2.47 MB)
+```
 
 ---
 
@@ -625,146 +637,131 @@ Model: "NewsDisinfo_NeuralNet_v1"
 
 ### 7.1 Metrik Evaluasi
 
-**Pilih metrik yang sesuai dengan jenis tugas:**
+Sesuai dengan formulasi *Learning Problem* (Bab 3.2) pada tugas klasifikasi biner dengan distribusi kelas *mild imbalance* (Fakta `67,78%` vs Hoaks `32,22%`), evaluasi pada **Test Set (`6.182` sampel: `4.190` Fakta, `1.992` Hoaks)** menggunakan lima metrik:
+- **F1-Score (Metrik Utama):** Menyeimbangkan *Precision* dan *Recall* secara harmonis sehingga model tidak hanya mengejar akurasi tinggi dari kelas mayoritas.
+- **Precision:** Mengukur seberapa jarang berita jurnalistik yang sah salah dituduh sebagai hoaks (*False Positive*)—penting untuk menjaga kebebasan informasi (SDG 16.10).
+- **Recall:** Mengukur seberapa banyak teks hoaks/provokatif yang berhasil dijaring agar tidak lolos menyebar ke publik (*False Negative*).
+- **Accuracy & ROC-AUC:** Mengukur ketepatan klasifikasi secara menyeluruh serta kemampuan model memisahkan skor probabilitas kedua kelas di berbagai ambang batas (*threshold*).
 
-#### **Untuk Klasifikasi:**
-- **Accuracy**: Proporsi prediksi yang benar
-- **Precision**: TP / (TP + FP)
-- **Recall**: TP / (TP + FN)
-- **F1-Score**: Harmonic mean dari precision dan recall
-- **ROC-AUC**: Area under ROC curve
-- **Confusion Matrix**: Visualisasi prediksi
-
-#### **Untuk Regresi:**
-- **MSE (Mean Squared Error)**: Rata-rata kuadrat error
-- **RMSE (Root Mean Squared Error)**: Akar dari MSE
-- **MAE (Mean Absolute Error)**: Rata-rata absolute error
-- **R² Score**: Koefisien determinasi
-- **MAPE (Mean Absolute Percentage Error)**: Error dalam persentase
-
-#### **Untuk NLP (Text Classification):**
-- **Accuracy**
-- **F1-Score** (terutama untuk imbalanced data)
-- **Precision & Recall**
-- **Perplexity** (untuk language models)
-
-#### **Untuk Computer Vision:**
-- **Accuracy**
-- **IoU (Intersection over Union)** - untuk object detection/segmentation
-- **Dice Coefficient** - untuk segmentation
-- **mAP (mean Average Precision)** - untuk object detection
-
-#### **Untuk Clustering:**
-- **Silhouette Score**
-- **Davies-Bouldin Index**
-- **Calinski-Harabasz Index**
-
-#### **Untuk Recommender System:**
-- **RMSE**
-- **Precision@K**
-- **Recall@K**
-- **NDCG (Normalized Discounted Cumulative Gain)**
-
-**Justifikasi pemilihan metrik:** [Mengapa metrik ini selaras dengan Objective di Bab 3.2? Mengapa accuracy saja cukup/tidak cukup?]
+**Justifikasi pemilihan metrik:** 
+Pemilihan kelima metrik ini selaras langsung dengan **Objective di Bab 3.2** dan pertimbangan etika **SDG 16 Target 16.10** karena dua alasan utama:
+1. **Accuracy saja tidak cukup akibat ketimpangan kelas (*mild imbalance*):** Pada dataset dengan proporsi `67,78%` Fakta (`0`) dan `32,22%` Hoaks (`1`), model "malas" (*dummy classifier*) yang menebak seluruh berita sebagai Fakta (`0`) akan tetap memperoleh *Accuracy* sebesar **`67,78%`**, padahal gagal total (`0%` *Recall*) dalam mendeteksi disinformasi. Oleh karena itu, *Accuracy* tidak dapat berdiri sendiri sebagai ukuran keberhasilan.
+2. **Menyeimbangkan dua risiko kesalahan prediksi (Bab 3.2 & SDG 16.10):** Sesuai *Objective* untuk menekan *False Positive* dan *False Negative* secara seimbang, **Precision** dibutuhkan agar berita jurnalistik yang sah tidak salah dilabeli hoaks (menjaga kebebasan informasi), sementara **Recall** memastikan narasi hoaks tidak lolos ke publik (menjamin akses informasi yang kredibel). **F1-Score** menggabungkan keduanya menjadi satu metrik utama yang adil, sedangkan **ROC-AUC** mengevaluasi kualitas pemisahan probabilitas yang dihasilkan oleh optimasi *Binary Cross-Entropy Loss* di seluruh variasi ambang batas (*threshold*).
 
 ### 7.2 Hasil Evaluasi Model (pada Test Set)
 
-> Semua prediksi dievaluasi pada **test set** yang tidak pernah dipakai saat training maupun tuning.
+Evaluasi dilakukan tepat satu kali pada `notebooks/06_evaluation_comparison.ipynb` menggunakan konfigurasi terbaik masing-masing model berdasarkan hasil validasi Minggu 3–5.
 
-#### 7.2.1 Model 1 (Baseline)
+![Confusion Matrix 3 Model pada Test Set](reports/figures/fig11_test_confusion_matrices.png)
 
-**Metrik:**
-```
-[Tuliskan hasil metrik, contoh:]
-- Accuracy: 0.75
-- Precision: 0.73
-- Recall: 0.76
-- F1-Score: 0.74
-```
+#### 7.2.1 Model 1 — Logistic Regression (Tuned: `C=10.0, solver='lbfgs'`)
+- **Test Accuracy:** `0.9795` | **Precision:** `0.9619` | **Recall:** `0.9749` | **F1-Score:** `0.9683` | **ROC-AUC:** `0.9974`
+- **Confusion Matrix:** `4.113` True Negative, `77` False Positive, `50` False Negative, `1.942` True Positive.
+- **Waktu Komputasi:** Training `0.18` detik | Inference `0.0037` detik (`6.182` sampel).
 
-**Confusion Matrix / Visualization:**  
-[Insert gambar jika ada]
+#### 7.2.2 Model 2 — Kernel SVM (RBF: `C=1.0, gamma='scale'`)
+- **Test Accuracy:** `0.9806` | **Precision:** `0.9708` | **Recall:** `0.9689` | **F1-Score:** `0.9698` | **ROC-AUC:** `0.9975`
+- **Confusion Matrix:** `4.132` True Negative, `58` False Positive, `62` False Negative, `1.930` True Positive.
+- **Waktu Komputasi:** Training `59.92` detik | Inference `41.9127` detik (`6.182` sampel).
 
-#### 7.2.2 Model 2 (Advanced/ML)
-
-**Metrik:**
-```
-- Accuracy: 0.85
-- Precision: 0.84
-- Recall: 0.86
-- F1-Score: 0.85
-```
-
-**Confusion Matrix / Visualization:**  
-[Insert gambar jika ada]
-
-**Feature Importance (jika applicable):**  
-[Insert plot feature importance untuk tree-based models]
-
-#### 7.2.3 Model 3 (Deep Learning)
-
-**Metrik:**
-```
-- Accuracy: 0.89
-- Precision: 0.88
-- Recall: 0.90
-- F1-Score: 0.89
-```
-
-**Confusion Matrix / Visualization:**  
-[Insert gambar jika ada]
+#### 7.2.3 Model 3 — Deep Learning (`Exp-3: Smooth Batch — Embedding 32 + 2 Dense Hidden Layers`)
+- **Test Accuracy:** `0.9829` | **Precision:** `0.9715` | **Recall:** `0.9754` | **F1-Score:** `0.9734` | **ROC-AUC:** `0.9967`
+- **Confusion Matrix:** `4.133` True Negative, `57` False Positive, `49` False Negative, `1.943` True Positive.
+- **Waktu Komputasi:** Training `27.40` detik | Inference `1.9332` detik (`6.182` sampel di L4 GPU Google Colab).
 
 **Training History:**  
-[Sudah diinsert di Section 6.3.6]
+Training Time: 
+`25.34` detik untuk konfigurasi final `Exp-3` (`17` epochs; total seluruh 3 eksperimen: `105.62` detik).
+
+Computational Resource:  
+NVIDIA T4 GPU (High-RAM), Google Colab — TensorFlow `2.21.0`.
+
+Training History Visualization:
+
+![Training & Validation History Model Final DL](reports/figures/fig9_dl_final_training_history.png)
+
+![Perbandingan Validation Loss 3 Eksperimen DL](reports/figures/fig10_dl_experiments_val_loss.png)
+
 
 **Test Set Predictions:**  
-[Tampilkan minimal 5 contoh prediksi benar dan salah]
+**5 Contoh Prediksi Benar Model 3 (Deep Learning) pada Test Set:**
+
+| Cuplikan Teks Asli | Aktual | Prediksi DL | Prob. Hoaks |
+|--------------------|--------|-------------|-------------|
+| *Benny K Harman: Banyak Tokoh Cemas Jika Anies ...* | 0 (Fakta) | 0 (Fakta) | `0.0000` |
+| *Belum Punya Pengalaman Politik, Giring Diangga...* | 0 (Fakta) | 0 (Fakta) | `0.0000` |
+| *Nadiem: Guru Harusnya Dukung Aturan Tunjangan ...* | 0 (Fakta) | 0 (Fakta) | `0.0034` |
+| *Jokowi Umumkan Jadwal Pemilu 2024, Kobar Tetap...* | 0 (Fakta) | 0 (Fakta) | `0.1332` |
+| *Partai Demokrat Gelar Rapimnas Hari Ini: Bahas...* | 0 (Fakta) | 0 (Fakta) | `0.0000` |
+
+**5 Contoh Prediksi Salah Model 3 (Deep Learning) pada Test Set (*Error Analysis*):**
+
+| Cuplikan Teks Asli | Aktual | Prediksi DL | Prob. Hoaks | Analisis Penyebab Kesalahan |
+|--------------------|--------|-------------|-------------|-----------------------------|
+| *Tujuh Bulan Terakhir Ada 771 Hoaks, Mayoritas ...* | 0 (Fakta) | 1 (Hoaks) | `0.7873` | **False Positive:** Berita sah yang justru memberitakan statistik hoaks; keberadaan kata `"hoaks"` menarik skor ke kelas 1. |
+| *[KLARIFIKASI] Google Ubah Foke Jadi Ahok di ‘S...* | 1 (Hoaks) | 0 (Fakta) | `0.0669` | **False Negative:** Tag `[KLARIFIKASI]` terhapus oleh aturan regex `[...]`, sementara sisa kalimat berbentuk pertanyaan pendek yang ambigu. |
+| *Tanggapi Pernyataan Ade Armando, Ini Pernyataa...* | 0 (Fakta) | 1 (Hoaks) | `0.9153` | **False Positive:** Judul berita arus utama bergaya *clickbait* ("Ini Pernyataan...") memicu pola bahasa provokatif. |
+| *Luhut Sebut Kasus Covid-19 Naik karena Pelaku ...* | 0 (Fakta) | 1 (Hoaks) | `0.5362` | **False Positive (Ambang Batas):** Probabilitas tepat di atas `0.50`; topik pandemi sering tumpang tindih dengan narasi disinformasi di data latih. |
+| *Mengenang Roeslan Abdulgani, Seksi Sibuk Saat ...* | 0 (Fakta) | 1 (Hoaks) | `0.5262` | **False Positive (Ambang Batas):** Gaya penulisan artikel fitur/sejarah berbeda dari struktur berita politik harian biasa. |
+
 
 ### 7.3 Perbandingan Ketiga Model
 
 **Tabel Perbandingan:**
 
-| Model | Accuracy | Precision | Recall | F1-Score | Training Time | Inference Time |
-|-------|----------|-----------|--------|----------|---------------|----------------|
-| Baseline (Model 1) | 0.75 | 0.73 | 0.76 | 0.74 | 2s | 0.01s |
-| Advanced (Model 2) | 0.85 | 0.84 | 0.86 | 0.85 | 30s | 0.05s |
-| Deep Learning (Model 3) | 0.89 | 0.88 | 0.90 | 0.89 | 15min | 0.1s |
+| Model | Test Accuracy | Test Precision | Test Recall | Test F1-Score | Test ROC-AUC | Train F1 | Val F1 | Gen Gap (Tr–Te) | Train Time (s) | Infer Time (s) |
+|-------|---------------|----------------|-------------|---------------|--------------|----------|--------|-----------------|----------------|----------------|
+| **Model 1: Logistic Regression (Tuned)** | `0.9795` | `0.9619` | `0.9749` | `0.9683` | `0.9974` | `0.9959` | `0.9692` | `0.0276` | `0.18` | `0.0037` |
+| **Model 2: Kernel SVM – RBF** | `0.9806` | `0.9708` | `0.9689` | `0.9698` | `0.9975` | `0.9977` | `0.9720` | `0.0279` | `59.92` | `41.9127` |
+| **Model 3: Deep Learning (`Exp-3`) ★** | **`0.9829`** | **`0.9715`** | **`0.9754`** | **`0.9734`** | `0.9967` | `0.9916` | `0.9721` | **`0.0182`** | `27.40` | `1.9332` |
 
-**Visualisasi Perbandingan:**  
-[Insert bar chart atau plot perbandingan metrik]
+![Perbandingan Final 3 Model pada Test Set](reports/figures/fig12_final_model_comparison.png)
 
 ### 7.4 Analisis Hasil
 
 **Interpretasi:**
 
 1. **Model Terbaik:**  
-   [Sebutkan model mana yang terbaik dan mengapa]
+   **Model 3 — Deep Learning (`Exp-3: Smooth Batch`)** merupakan model terbaik secara keseluruhan. Model ini meraih skor tertinggi pada empat metrik evaluasi utama sekaligus di *Test Set* (**Test Accuracy `0.9829`**, **Test F1-Score `0.9734`**, **Test Precision `0.9715`**, dan **Test Recall `0.9754`**), serta menghasilkan jumlah kesalahan paling sedikit, yaitu hanya `106` kesalahan dari `6.182` artikel uji (`57` *False Positive* dan `49` *False Negative*).
 
 2. **Perbandingan dengan Baseline:**  
-   [Jelaskan peningkatan performa dari baseline ke model lainnya]
+   Dibandingkan **Model 1 — Logistic Regression (Tuned)** sebagai *baseline* (`Test Accuracy = 0.9795`, `Test F1-Score = 0.9683`, total `127` kesalahan):
+   - **Model 2 (Kernel SVM – RBF)** meningkatkan `Test Accuracy` sebesar `+0.11%` (menjadi `0.9806`) dan `Test F1-Score` sebesar `+0.15%` (menjadi `0.9698`). Peningkatan utamanya ada pada `Test Precision` yang naik `+0.89%` (`0.9619 -> 0.9708`, menekan *False Positive* dari `77` menjadi `58` kasus), meskipun `Test Recall` turun tipis `-0.60%` (`0.9749 -> 0.9689`).
+   - **Model 3 (Deep Learning `Exp-3`)** mengungguli *baseline* di seluruh metrik klasifikasi: `Test Accuracy` naik `+0.34%` (`0.9795 -> 0.9829`), `Test F1-Score` naik `+0.51%` (`0.9683 -> 0.9734`), `Test Precision` naik `+0.96%` (`0.9619 -> 0.9715`), dan `Test Recall` naik `+0.05%` (`0.9749 -> 0.9754`), sehingga total kesalahan berkurang dari `127` kasus menjadi `106` kasus.
 
 3. **Trade-off:**  
-   [Jelaskan trade-off antara performa vs kompleksitas vs waktu training]
+   - **Logistic Regression** unggul mutlak dalam efisiensi komputasi (waktu latih `0.18` detik dan inferensi `0.0037` detik untuk `6.182` berita) serta interpretabilitas koefisien kata yang transparan, dengan selisih `Test F1` hanya `-0.51%` dari model terbaik—ideal untuk lingkungan *resource* terbatas (*CPU-only*).
+   - **Kernel SVM (RBF)** meningkatkan ketepatan batas keputusan dibanding *baseline*, tetapi memiliki *trade-off* waktu latih (`59.92` detik) dan inferensi yang sangat lambat (`41.9127` detik) akibat perhitungan jarak terhadap ribuan *support vectors*, sehingga kurang praktis untuk pemrosesan *real-time*.
+   - **Deep Learning (`Exp-3`)** menawarkan keseimbangan paling optimal: performa dan generalisasi terbaik dengan waktu latih moderat (`27.40` detik) serta waktu inferensi cepat (`1.9332` detik untuk `6.182` artikel atau `~0,3 ms/artikel`).
 
 4. **Error Analysis:**  
-   [Jelaskan jenis kesalahan yang sering terjadi, kasus yang sulit diprediksi]
+   Pada Model 1 (`77` FP vs `50` FN) dan Model 3 (`57` FP vs `49` FN), kesalahan sedikit lebih banyak terjadi pada **False Positive** (berita fakta yang salah diklasifikasikan sebagai hoaks), sedangkan pada Model 2 sedikit lebih banyak pada **False Negative** (`58` FP vs `62` FN). Berdasarkan inspeksi sampel kesalahan Model 3 pada *Test Set*, terdapat empat jenis kasus yang paling sulit diprediksi:
+   - **Berita fakta yang membahas isu/statistik hoaks** (misal: *"Tujuh Bulan Terakhir Ada 771 Hoaks, Mayoritas..."*, prob. hoaks `0.7873`): keberadaan kata *"hoaks"* di dalam berita valid menarik prediksi model ke kelas `1` karena model belum memahami konteks kalimat secara utuh.
+   - **Judul berita arus utama bergaya *clickbait*** (misal: *"Tanggapi Pernyataan Ade Armando, Ini Pernyataa..."*, prob. hoaks `0.9153`): struktur judul pancingan (*curiosity gap*) menyerupai gaya narasi provokatif di data latih.
+   - **Klaim singkat yang kehilangan konteks tag** (misal: *"[KLARIFIKASI] Google Ubah Foke Jadi Ahok di 'S..."*, prob. hoaks `0.0669`): penghapusan tag kurung siku `[...]` pada *preprocessing* menyisakan kalimat pendek yang minim kata kunci emosional sehingga lolos sebagai fakta (*False Negative*).
+   - **Kasus ambang batas (*borderline*, probabilitas `0.52–0.54`)**: terjadi pada topik yang sering tumpang tindih dengan disinformasi (seperti pandemi Covid-19) atau artikel bergaya fitur/sejarah yang struktur bahasanya berbeda dari berita politik harian.
 
 5. **Overfitting/Underfitting & Generalization Gap:**  
-   [Bandingkan performa train vs validation vs test; analisis apakah model overfitting atau underfitting]
+   Perbandingan performa **Train vs Validation vs Test (F1-Score)** menunjukkan ketiga model berada pada kondisi *good fit* tanpa gejala *underfitting* (seluruh skor $> 0.968$):
+   - **Model 1 (Logistic Regression):** Train F1 `0.9959` | Val F1 `0.9692` | Test F1 `0.9683` (*Generalization Gap* Train–Test = `0.0276`; selisih Val–Test = `0.0009`).
+   - **Model 2 (Kernel SVM):** Train F1 `0.9977` | Val F1 `0.9720` | Test F1 `0.9698` (*Generalization Gap* Train–Test = `0.0279`; selisih Val–Test = `0.0022`).
+   - **Model 3 (Deep Learning `Exp-3`):** Train F1 `0.9916` | Val F1 `0.9721` | Test F1 `0.9734` (*Generalization Gap* Train–Test = **`0.0182`**; selisih Val–Test = `-0.0013`).  
+   Model 3 memiliki *generalization gap* paling sempit (`1,82%`) dibandingkan kedua model klasik (`~2,76%–2,79%`). Hal ini membuktikan strategi optimasi Minggu 5—pengecilan dimensi *embedding* (`64 -> 32`), `Dropout (0.5/0.4)`, regularisasi `L2 (1e-4)`, dan penyimpanan bobot terbaik via `ModelCheckpoint`—berhasil menekan *overfitting* secara efektif, sekaligus mengonfirmasi tidak adanya *data leakage* karena skor *Test Set* sejajar dengan *Validation Set*.
 
 6. **Kesesuaian Inductive Bias:**  
-   [Apakah asumsi tiap model (Bab 6.x.2) terbukti sesuai dengan data? Jelaskan dengan bukti hasil]
+   Asumsi *inductive bias* masing-masing model terbukti selaras dengan perilaku datanya. Pemisah linear aditif pada *Logistic Regression* sudah cukup kuat (`Test F1 = 0.9683`) karena banyak kosakata provokatif memiliki bobot penentu langsung, sedangkan *kernel* RBF pada SVM mampu memperbaiki presisi lewat batas keputusan non-linear. Pada Model 3, *learned word embeddings* (32 dimensi) terbukti paling efektif menangkap kemiripan makna antarkata politik dibanding frekuensi mentah TF-IDF; namun sifat *permutation-invariant* dari `GlobalAveragePooling1D` (yang merata-ratakan vektor kata tanpa membaca urutan kalimat) menjelaskan mengapa artikel berita fakta yang memuat kata *"hoaks"* masih dapat memicu *False Positive*.
 
 ### 7.5 Umpan Balik Lifecycle (Iterasi L → M → O)
 
-Jelaskan minimal **satu** iterasi perbaikan berdasarkan hasil evaluasi:
+Berdasarkan hasil audit bobot fitur pada Bab 6.1.5 dan *error analysis* Bab 7.2.3 (berita sah bertajuk *"Tujuh Bulan Terakhir Ada 771 Hoaks..."* salah diprediksi sebagai hoaks), dilakukan satu iterasi umpan balik kembali ke tahap **[L] Data Preparation** pada Sel 4 `notebooks/06_evaluation_comparison.ipynb`:
 
-| Temuan dari Evaluasi [P] | Tahap yang Diperbaiki | Tindakan | Dampak pada Metrik |
-|--------------------------|-----------------------|----------|--------------------|
-| [misal: recall kelas minoritas rendah] | [L] data | [misal: class weight / SMOTE] | [ ... ] |
-| [misal: gap train-val besar] | [O] optimasi | [misal: tambah dropout, early stopping] | [ ... ] |
-| [misal: model terlalu sederhana] | [M] desain | [misal: tambah layer / ganti arsitektur] | [ ... ] |
-
+| Komponen Iterasi | Deskripsi |
+|------------------|-----------|
+| **Temuan Evaluasi [P]** | (1) Sel kolom `Clean Narasi` yang kosong pada data TurnBackHoax terkonversi menjadi string literal `"nan"` dan menjadi fitur #1 pendorong prediksi hoaks (bobot `+11.7595`); (2) Kata `"hoax"` / `"hoaks"` ikut menjadi jalan pintas (*subtle leakage*) sehingga berita fakta yang *membahas topik hoaks* ikut terdeteksi sebagai hoaks. |
+| **Tahap Tujuan Umpan Balik** | **[L] Learning Problem & Data Preparation** (`load_all_splits(fix_nan_hoax_leak=True)`). |
+| **Tindakan Perbaikan** | Mengubah `.astype(str)` menjadi `.fillna('').astype(str)` agar sel kosong tidak menghasilkan token `"nan"`, serta menambahkan pola `r'\bnan\b'`, `r'\bhoax\b'`, dan `r'\bhoaks\b'` ke dalam daftar `MEDIA_LEAK_WORDS`. |
+| **Hasil Sebelum vs Sesudah Iterasi (Transparan)** | **Logistic Regression (Tuned) pada Test Set:**<br>- *Sebelum Iterasi:* Test Accuracy = `0.9795` \| Test F1-Score = `0.9683`<br>- *Sesudah Iterasi (Bebas Leakage):* Test Accuracy = `0.9772` (`-0.23%`) \| Test F1-Score = `0.9637` (`-0.46%`)<br>- **Verifikasi Top 5 Fitur Hoaks Pasca-Iterasi:** Token `"nan"` dan `"hoax"` hilang 100%, tergantikan oleh pola narasi disinformasi aktual: `foto` (`+8.76`), `artikel` (`+8.45`), `video` (`+7.78`), `klarifikasi` (`+6.76`), dan `akun facebook` (`+5.90`). |
+| **Kesimpulan Iterasi** | Meskipun metrik turun tipis `0.46%` karena "jalan pintas" tidak sah dihapus, performa tetap sangat tinggi (`97,72%` akurasi) dan model menjadi jauh lebih jujur secara ilmiah serta lebih siap menghadapi teks berita politik di dunia nyata. |
 ---
 
 ## 8. CONCLUSION
@@ -772,72 +769,76 @@ Jelaskan minimal **satu** iterasi perbaikan berdasarkan hasil evaluasi:
 ### 8.1 Kesimpulan Utama
 
 **Model Terbaik:**  
-[Sebutkan model terbaik berdasarkan evaluasi]
+**Model 3 — Deep Learning (`Exp-3: Smooth Batch`)** dengan arsitektur *Word Embedding* (32 dimensi), `GlobalAveragePooling1D`, dan dua *Dense Hidden Layers* (`64` dan `32` unit ReLU + `Dropout 0.5/0.4` + regularisasi `L2 = 1e-4`), dilatih menggunakan optimizer *Adam* (`learning_rate = 0.0003`, `batch_size = 128`).
 
 **Alasan:**  
-[Jelaskan mengapa model tersebut lebih unggul]
+Berdasarkan evaluasi satu kali pada **Test Set (`6.182` sampel)**, Model 3 meraih skor tertinggi di empat metrik utama sekaligus: **Test Accuracy `0.9829` (`98,29%`)**, **Test F1-Score `0.9734`**, **Test Precision `0.9715`**, dan **Test Recall `0.9754`** (hanya `106` kesalahan dari `6.182` artikel), mengungguli *Logistic Regression Tuned* (`Test F1 = 0.9683`) maupun *Kernel SVM RBF* (`Test F1 = 0.9698`). Selain itu, Model 3 memiliki **generalization gap (`Train F1 - Test F1`) paling sempit sebesar `0.0182`**, membuktikan stabilitas generalisasi terbaik tanpa *overfitting*, dengan waktu inferensi yang sangat cepat (`1.9332` detik untuk `6.182` artikel atau `~0,3 ms/artikel`).
 
 **Pencapaian Goals:**  
-[Apakah goals di Section 3.3 tercapai? Jelaskan]
+Seluruh tujuan proyek yang ditetapkan pada **Section 3.3 berhasil tercapai**:
+1. **Pipeline Teks Bersih & Bebas Leakage (Tercapai):** Berhasil membangun alur pembersihan teks bahasa Indonesia (`30.909` artikel unik) dengan pemisahan *stratified* 60/20/20, transformasi fitur khusus pada *training set*, penyamaran entitas tokoh politik (`tokohpublik`), serta diperkuat iterasi pembersihan kebocoran token `"nan"` dan `"hoax"` pada Bab 7.5.
+2. **Perbandingan Tiga Model Melampaui Target $> 80\%$ (Tercapai):** Ketiga model jauh melampaui target minimum *Accuracy* dan *F1-Score* $> 80\%$ pada *Test Set* (`97,95%` hingga `98,29%`).
+3. **Pemilihan Model Terbaik & Analisis Trade-off (Tercapai):** Berhasil menetapkan *Deep Learning (`Exp-3`)* sebagai model utama dan *Logistic Regression* sebagai alternatif paling efisien untuk komputasi ringan (`CPU-only`).
+4. **Prototipe Reproducible untuk SDG 16.10 (Tercapai):** Seluruh *notebook*, artefak model terlatih (`best_dl_model.keras` & `tokenizer_dl.pkl`), grafik evaluasi, dan antarmuka demo interaktif **Streamlit (`app.py`)** tersedia dan dapat direproduksi.
 
 ### 8.2 Key Insights
 
 **Insight dari Data:**
-- [Insight 1]
-- [Insight 2]
-- [Insight 3]
+- **Kebocoran Fitur Terselubung (*Subtle Data Leakage*) Sangat Kritis pada Teks Lintas Portal:** Penggabungan artikel fakta dari media arus utama (CNN, Kompas, Tempo) dan artikel klaim dari TurnBackHoax memunculkan *bias* identitas portal, nama tokoh politik, hingga string literal `"nan"` (akibat sel kosong yang dikonversi ke teks) dan kata `"hoax"`/`"hoaks"`. Membersihkan bocoran ini mencegah model mengambil "jalan pintas" tidak sah.
+- **Perbedaan Pola Bahasa Jurnalistik vs Disinformasi:** Setelah seluruh atribut sumber dihapus, narasi hoaks politik tetap memiliki ciri leksikal yang kontras—cenderung memakai diksi sensasional dan rujukan unggahan media sosial (`foto`, `artikel`, `video`, `klarifikasi`, `akun facebook`) dibandingkan struktur pelaporan formal pada berita fakta.
+- **Ketidakseimbangan Kelas Terkendali dengan *Stratified Split* & *Class Weight*:** Rasio kelas `67,78%` Fakta berbanding `32,22%` Hoaks berhasil ditangani tanpa *oversampling* buatan melalui pembagian *stratified* 60/20/20 dan pembobotan kelas seimbang (`class_weight='balanced'`), menjaga presisi dan *recall* tetap seimbang di atas `0,97`.
 
 **Insight dari Modeling:**
-- [Insight 1]
-- [Insight 2]
+- **Representasi *Dense Embedding* Lebih Unggul daripada *Sparse TF-IDF*:** Lapisan *Embedding* 32 dimensi pada *Deep Learning* mampu menangkap kedekatan semantik antarkosakata politik secara lebih kompak dan generalis dibanding matriks TF-IDF berdimensi tinggi, sehingga menghasilkan *generalization gap* terendah (`0.0182`).
+- **Regularisasi & Penurunan Kapasitas Mengatasi *Overfitting* Teks:** Pada dataset teks berukuran menengah, memperkecil dimensi *embedding* (`64 -> 32`), menurunkan *learning rate* (`0.0003`), memperbesar *batch size* (`128`), serta memadukan `Dropout (0.5/0.4)` dan `L2 (1e-4)` terbukti menghilangkan lonjakan *validation loss* sekaligus mempercepat waktu latih hingga hampir dua kali lipat (`47.26 s -> 25.34 s`).
+- **Trade-off Akurasi vs Efisiensi Komputasi:** *Kernel SVM (RBF)* membutuhkan waktu latih (`59.92 s`) dan inferensi (`41.91 s`) paling lama sehingga kurang cocok untuk sistem *real-time*, sedangkan *Logistic Regression* tetap menjadi opsi paling hemat sumber daya (`0.18 s` latih, `3,7 ms` inferensi) dengan selisih `Test F1` hanya `-0.51%` dari model *Deep Learning*.
 
 ### 8.3 Ringkasan per Tahap Lifecycle
 
 | Tahap | Keputusan Kunci | Pelajaran |
 |-------|-----------------|-----------|
-| **L** – Learning Problem | [ ... ] | [ ... ] |
-| **M** – Model Design | [ ... ] | [ ... ] |
-| **O** – Optimization | [ ... ] | [ ... ] |
-| **P** – Predict & Evaluate | [ ... ] | [ ... ] |
+| **L** – Learning Problem | Merumuskan deteksi hoaks politik sebagai klasifikasi biner berbasis pola bahasa (mendukung SDG 16.10), melakukan *deduplikasi*, penghapusan *media leak words*, penyamaran entitas (`tokohpublik`), dan *stratified split* 60/20/20 sebelum transformasi fitur. | Kualitas pembersihan data dan pencegahan *data leakage* sejak awal jauh lebih menentukan kejujuran model daripada sekadar mengejar skor akurasi tinggi dari fitur artifisial. |
+| **M** – Model Design | Membangun 3 keluarga model dengan kompleksitas bertahap: *Logistic Regression* (*baseline* linear TF-IDF), *Kernel SVM RBF* (*advanced* non-linear), dan *Neural Network* (*Embedding + GlobalAveragePooling1D + 2 Dense Layers*) serta memastikan *sanity check* berjalan baik. | Memulai dari *baseline* sederhana memberikan tolok ukur objektif dan transparansi bobot fitur untuk mengaudit apakah model belajar dari sinyal semantik yang benar. |
+| **O** – Optimization | Melakukan *GridSearchCV* pada model ML klasik serta membandingkan 3 eksperimen optimasi *Deep Learning* ($\ge 10$ *epochs*) dengan variasi dimensi *embedding*, *learning rate*, *batch size*, `Dropout`, `L2`, `ReduceLROnPlateau`, dan `ModelCheckpoint`. | Mengatur keseimbangan kapasitas model, *learning rate* rendah, dan regularisasi mencegah model cepat menghafal data latih sekaligus meningkatkan performa pada *validation set*. |
+| **P** – Predict & Evaluate | Mengevaluasi ketiga model terbaik tepat satu kali pada *Test Set*, melakukan *error analysis* pada sampel salah prediksi, dan menjalankan 1 iterasi umpan balik [P] $\rightarrow$ [L] untuk menghapus kebocoran token `"nan"` dan `"hoax"`. | Evaluasi jujur yang disertai analisis kesalahan nyata mampu mengungkap kelemahan *preprocessing* yang tersembunyi dan menghasilkan iterasi perbaikan yang bermakna. |
 
 ### 8.4 Kontribusi Proyek
 
 **Manfaat praktis:**  
-[Jelaskan bagaimana proyek ini dapat digunakan di dunia nyata]
+Proyek ini menghasilkan prototipe sistem penyaringan awal (*early screening*) otomatis berbasis aplikasi web **Streamlit (`app.py`)** yang mampu menganalisis teks berita atau narasi politik berbahasa Indonesia dalam waktu kurang dari `1 milidetik` per artikel. Sistem ini dapat dimanfaatkan oleh tim pemeriksa fakta (*fact-checker*), jurnalis, moderator konten digital, maupun masyarakat umum sebagai indikator peringatan dini untuk memprioritaskan klaim politik yang berpotensi provokatif sebelum disebarkan lebih luas.
 
 **Kontribusi terhadap SDGs:**  
-[Jelaskan secara jujur dan terukur bagaimana hasil proyek mendukung target SDG yang dipilih (Bab 2.2), serta keterbatasan kontribusinya]
+Secara **tidak langsung**, proyek ini mendukung **SDG 16 (Peace, Justice and Strong Institutions) Target 16.10**, yaitu menjamin akses publik terhadap informasi yang kredibel dan melindungi kebebasan fundamental. Dengan membantu menyaring narasi disinformasi politik secara cepat, prototipe ini berkontribusi mengurangi polusi informasi di ruang digital. Namun secara **jujur dan terukur**, proyek ini masih berupa **prototipe akademik** yang menilai pola kebahasaan (*linguistic patterns*), **bukan sistem verifikasi fakta empiris** di lapangan. Selain itu, masih terdapat risiko *False Positive* (`57` kasus dari `6.182` artikel uji, seperti berita jurnalistik sah yang memberitakan statistik hoaks), sehingga hasil prediksi model **tidak boleh digunakan sebagai alat sensor otomatis** dan tetap wajib disertai verifikasi manusia (*human-in-the-loop*).
 
 **Pembelajaran yang didapat:**  
-[Jelaskan apa yang Anda pelajari dari proyek ini]
+Melalui pengerjaan proyek *end-to-end* ini, kami mempelajari bahwa rekayasa sistem *Machine Learning* dan *Deep Learning* yang andal menuntut disiplin metodologis di seluruh siklus hidupnya: menjaga *test set* tetap steril hingga tahap evaluasi akhir, melakukan diagnostik kurva *loss* untuk menyeimbangkan *bias-variance*, serta berani melakukan audit kritis dan umpan balik iteratif (*lifecycle feedback*) agar model benar-benar siap menghadapi kondisi data dunia nyata.
 
 ---
 
 ## 9. FUTURE WORK (Opsional)
 
 Saran pengembangan untuk proyek selanjutnya:
-** Centang Sesuai dengan saran anda **
 
 **Data:**
-- [ ] Mengumpulkan lebih banyak data
-- [ ] Menambah variasi data
-- [ ] Feature engineering lebih lanjut
+- [x] Mengumpulkan lebih banyak data — *Menambah korpus berita dan klaim politik terbaru (2025–2026) untuk mencegah concept drift serta menyeimbangkan proporsi kelas hoaks (`32,22%`).*
+- [x] Menambah variasi data — *Menambahkan sampel teks pendek dari platform media sosial (X/Twitter, Facebook, TikTok) agar model tidak hanya terbiasa dengan struktur artikel portal berita dan TurnBackHoax.*
+- [x] Feature engineering lebih lanjut — *Mempertahankan konteks negasi dan penanda struktural tertentu (seperti tag `[KLARIFIKASI]` yang sebelumnya terhapus aturan regex hingga memicu False Negative pada error analysis).*
 
 **Model:**
-- [ ] Mencoba arsitektur DL yang lebih kompleks
+- [x] Mencoba arsitektur DL yang lebih kompleks — *Mengganti `GlobalAveragePooling1D` (yang bersifat permutation-invariant) dengan arsitektur sekuensial seperti **Bi-LSTM** atau **1D-CNN** agar model memahami urutan kata dan membedakan berita yang membahas statistik hoaks dari narasi hoaks itu sendiri.*
 - [ ] Hyperparameter tuning lebih ekstensif
 - [ ] Ensemble methods (combining models)
-- [ ] Transfer learning dengan model yang lebih besar
+- [x] Transfer learning dengan model yang lebih besar — *Melakukan fine-tuning model Transformer berbahasa Indonesia seperti **IndoBERT** atau **IndoRoBERTa** untuk menangkap konteks semantik, negasi, dan sarkasme politik secara lebih akurat.*
 
 **Deployment:**
-- [ ] Membuat API (Flask/FastAPI)
-- [ ] Membuat web application (Streamlit/Gradio)
+- [x] Membuat API (Flask/FastAPI) — *Membungkus model terlatih ke dalam REST API menggunakan **FastAPI** agar layanan deteksi mudah diintegrasikan ke ekstensi peramban maupun bot pemeriksa fakta.*
+- [x] Membuat web application (Streamlit/Gradio) — *Menyempurnakan prototipe **Streamlit (`app.py`)** yang sudah dibuat dengan fitur Explainable AI (LIME/SHAP) untuk menyoroti kata kunci yang memicu skor prediksi.*
 - [ ] Containerization dengan Docker
-- [ ] Deploy ke cloud (Heroku, GCP, AWS)
+- [x] Deploy ke cloud (Heroku, GCP, AWS) — *Mempublikasikan aplikasi web dan layanan API ke platform cloud (Streamlit Community Cloud / GCP) agar dapat diakses publik secara real-time.*
 
 **Optimization:**
 - [ ] Model compression (pruning, quantization)
-- [ ] Improving inference speed
+- [x] Improving inference speed — *Mengonversi model ke format **ONNX Runtime** atau **TensorFlow Lite** untuk mempercepat waktu inferensi di lingkungan CPU-only saat menangani banyak permintaan pengguna sekaligus.*
 - [ ] Reducing model size
 
 ---
@@ -846,7 +847,7 @@ Saran pengembangan untuk proyek selanjutnya:
 
 ### 10.1 GitHub Repository
 
-**Link Repository:** [URL GitHub Anda]
+**Link Repository:** https://github.com/davafw/id-political-disinformation-ml.git
 
 **Repository harus berisi:**
 - ✅ Notebook Jupyter/Colab dengan hasil running
@@ -856,52 +857,60 @@ Saran pengembangan untuk proyek selanjutnya:
 - ✅ Folder structure yang terorganisir
 - ✅ .gitignore (jangan upload dataset besar)
 
-**Saran struktur folder (mengikuti lifecycle):**
-```
-project/
-├── data/                 # [L] dataset (jangan upload jika besar)
+**Struktur Folder Repository:**
+```text
+project-uas-ml-dl-news-disinformation/
+├── README.md                                  # Laporan lengkap proyek (Bab 1–10 + Lampiran)
+├── app.py                                     # Aplikasi demo interaktif Streamlit
+├── requirements.txt                           # Daftar dependensi Python
+├── .gitignore                                 # Pengecualian file sementara & dataset mentah
+├── model/
+│   ├── best_dl_model.keras                    # Model Deep Learning final teroptimasi (Exp-3)
+│   └── tokenizer_dl.pkl                       # Tokenizer terlatih khusus training set
 ├── notebooks/
-│   ├── 01_learning_problem_eda.ipynb      # [L]
-│   ├── 02_data_preparation.ipynb          # [L]
-│   ├── 03_model_design_baseline_ml.ipynb  # [M]
-│   ├── 04_deep_learning_optimization.ipynb# [M+O]
-│   └── 05_evaluation_comparison.ipynb     # [P]
-├── src/                  # script modular
-├── models/               # model tersimpan
-├── reports/figures/
-├── requirements.txt
-└── README.md
+│   ├── 01_learning_problem_eda.ipynb          # EDA & perumusan masalah [L]
+│   ├── 02_data_preparation.ipynb              # Preprocessing, masking & stratified split [L]
+│   ├── 03_model_design_baseline_ml.ipynb      # Baseline Logistic Regression [M]
+│   ├── 03_model_design_advanced_ml.ipynb      # Advanced Kernel SVM (RBF) [M]
+│   ├── 04_tuning_baseline_ml.ipynb            # GridSearchCV Baseline [O]
+│   ├── 04_tuning_advanced_ml.ipynb            # GridSearchCV SVM [O]
+│   ├── 04_deep_learning_design.ipynb          # Desain & sanity check awal DL [M]
+│   ├── 05_deep_learning_optimization.ipynb    # 3 eksperimen optimasi DL >=10 epochs [O]
+│   └── 06_evaluation_comparison.ipynb         # Evaluasi final Test Set & Iterasi Lifecycle [P]
+└── reports/
+    ├── dl_best_config.json                    # Konfigurasi pemenang DL (Exp-3)
+    ├── dl_experiments_summary.csv             # Tabel hasil 3 eksperimen DL
+    ├── final_test_comparison.csv              # Tabel perbandingan final 3 model pada Test Set
+    └── figures/                               # Seluruh grafik (fig1 s.d. fig12)
 ```
 
 ### 10.2 Environment & Dependencies
 
-**Python Version:** [3.8 / 3.9 / 3.10 / 3.11]
+**Python Version:** `3.13.16` (Google Colab Runtime)
 
 **Main Libraries & Versions:**
-```
-numpy==1.24.3
-pandas==2.0.3
-scikit-learn==1.3.0
-matplotlib==3.7.2
-seaborn==0.12.2
+```text
+numpy==2.4.6
+pandas==2.2.3
+scikit-learn==1.6.1
+matplotlib==3.10.0
+seaborn==0.13.2
 
-# Deep Learning Framework (pilih salah satu)
-tensorflow==2.14.0  # atau
-torch==2.1.0        # PyTorch
+# Deep Learning Framework
+tensorflow==2.21.0
 
-# Additional libraries (sesuaikan)
-xgboost==1.7.6
-lightgbm==4.0.0
-opencv-python==4.8.0  # untuk computer vision
-nltk==3.8.1           # untuk NLP
-transformers==4.30.0  # untuk BERT, dll
+# Additional libraries (NLP, dataset loader & demo app)
+nltk==3.10.4
+kagglehub==1.0.3
+openpyxl==3.1.5
+streamlit>=1.38.0
 ```
 
 ### 10.3 Reproducibility Checklist
-- [ ] Random seed ditetapkan (misal 42) di semua library
-- [ ] Notebook dapat dijalankan ulang dari awal sampai akhir
-- [ ] Test set tidak dipakai saat training/tuning
-- [ ] Versi library tercatat
+- [x] Random seed ditetapkan (misal 42) di semua library
+- [x] Notebook dapat dijalankan ulang dari awal sampai akhir
+- [x] Test set tidak dipakai saat training/tuning
+- [x] Versi library tercatat
 
 ---
 

@@ -73,7 +73,7 @@ Proyek ini membandingkan tiga pendekatan (*Logistic Regression*, *Support Vector
 - Saputri, M. S., Mahendra, R., & Adriani, M. (2018). Emotion classification on Indonesian Twitter dataset. *Proceedings of the 2018 International Conference on Asian Language Processing (IALP)*, 90–95.
 - Wilie, B., et al. (2020). IndoNLU: Benchmark and resources for evaluating Indonesian natural language understanding. *Proceedings of the 1st Conference of the Asia-Pacific Chapter of the Association for Computational Linguistics and the 10th International Joint Conference on Natural Language Processing (AACL-IJCNLP)*, 843–857.
 
-### 2.2 Keterkaitan dengan SDGs (WAJIB)
+### 2.2 Keterkaitan dengan SDGs 
 
 | Komponen | Pertanyaan Panduan | Jawaban Anda |
 |----------|--------------------|--------------|
@@ -99,7 +99,7 @@ Pada tahap **L**, kami merumuskan masalah sebagai klasifikasi biner teks (`0` = 
 2. Teks berita politik mengandung *noise* bahasa informal, tag penanda media, serta risiko *keyword overfitting* (model menghafal nama tokoh atau institusi tertentu sebagai penanda hoaks), sehingga diperlukan proses *text preprocessing*, penyamaran entitas nama tokoh (*entity masking*), dan pembagian data yang bebas dari *data leakage*.
 3. Representasi fitur sederhana seperti *Bag-of-Words*/TF-IDF tidak mempelajari representasi semantik kata secara otomatis, sehingga diperlukan perbandingan sistematis antara model *baseline* linear (*Logistic Regression*), model *advanced* non-linear (*Kernel SVM – RBF*), dan model *deep learning* dengan *learned embeddings* (*Neural Network*) untuk menemukan arsitektur dengan generalisasi terbaik.
 
-### 3.2 Formulasi Learning Problem (WAJIB)
+### 3.2 Formulasi Learning Problem 
 
 | Komponen | Pertanyaan Panduan | Jawaban Anda |
 |----------|--------------------|--------------|
@@ -123,7 +123,7 @@ Pada tahap **L**, kami merumuskan masalah sebagai klasifikasi biner teks (`0` = 
 - **Model yang Dipilih:** **Support Vector Machine (Kernel SVM – RBF)**.
 - **Alasan Pemilihan:** Berbeda dengan *Logistic Regression*, SVM mencari bidang pembatas keputusan (*decision boundary*) dengan jarak (*margin*) paling optimal di antara kelas teks valid (`0`) dan hoaks (`1`). SVM sangat tangguh untuk fitur teks berdimensi tinggi (*sparse TF-IDF*) dan mampu membentuk batas keputusan non-linear melalui penggunaan *kernel* RBF.
 
-#### **Model 3 – Deep Learning Model (WAJIB)**
+#### **Model 3 – Deep Learning Model **
 - **Model yang Dipilih:** **Kategori C (Text Data) – Neural Network Sederhana (`Embedding + GlobalAveragePooling1D + 2 Dense Hidden Layers + Dropout`)**.
 - **Alasan Pemilihan:** Menggunakan konsep dasar *Neural Network* yang dipelajari di perkuliahan, arsitektur ini menggabungkan lapisan *Embedding* (*learned vector embeddings*) dengan dua *hidden layers* (`Dense` beraktivasi ReLU) dan regularisasi `Dropout` untuk mencegah *overfitting*. Model dilatih minimal 10 *epochs* pada tahap optimasi (Minggu 5) lengkap dengan pencatatan waktu *training*, kurva *loss* dan *accuracy* per *epoch*, serta evaluasi akhir pada *test set*.
 
@@ -469,7 +469,7 @@ Hasil evaluasi Model 2 (Kernel SVM — Tuned) pada **Validation Set (`6.182` sam
 
 ![Confusion Matrix Validation SVM Tuned](reports/figures/fig8_cm_val_advanced_svm_tuned.png)
 
-### 6.3 Model 3 — Deep Learning Model (WAJIB)
+### 6.3 Model 3 — Deep Learning Model 
 
 #### 6.3.1 Deskripsi Model  **[M]**
 
@@ -845,7 +845,7 @@ Saran pengembangan untuk proyek selanjutnya:
 
 ---
 
-## 10. REPRODUCIBILITY (WAJIB)
+## 10. REPRODUCIBILITY 
 
 ### 10.1 GitHub Repository
 

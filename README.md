@@ -16,9 +16,10 @@ Klasifikasi Teks Berita Provokatif (*Clickbait*) dan Disinformasi Politik Viral 
 **Dosen Pengampu:** Gus Nanang Syaifuddiin, S.Kom., M.Kom.    
 **Tahun Akademik:** 2026/2027 (Semester 5)  
 **Link GitHub Repository:** https://github.com/davafw/id-political-disinformation-ml.git  
-**Link Video Pembahasan:** [Menunggu Tahap Evaluasi Minggu 6]  
+**Link Video Pembahasan:** https://drive.google.com/file/d/1Lpj8TmvsuMN2W05pJBWX7cIOq3guk8UK/view?usp=sharing
 **SDG yang Dipilih:** SDG 16 – Perdamaian, Keadilan, dan Kelembagaan yang Tangguh  
 **Target SDG yang Relevan:** Target 16.10 – Menjamin akses publik terhadap informasi dan melindungi kebebasan mendasar, sesuai dengan peraturan nasional dan kesepakatan internasional
+**Link Streamlit:** https://id-political-disinformation-ml-58gn4ttaguttznyceq59km.streamlit.app/
 
 ---
 
@@ -126,62 +127,6 @@ Pada tahap **L**, kami merumuskan masalah sebagai klasifikasi biner teks (`0` = 
 #### **Model 3 – Deep Learning Model **
 - **Model yang Dipilih:** **Kategori C (Text Data) – Neural Network Sederhana (`Embedding + GlobalAveragePooling1D + 2 Dense Hidden Layers + Dropout`)**.
 - **Alasan Pemilihan:** Menggunakan konsep dasar *Neural Network* yang dipelajari di perkuliahan, arsitektur ini menggabungkan lapisan *Embedding* (*learned vector embeddings*) dengan dua *hidden layers* (`Dense` beraktivasi ReLU) dan regularisasi `Dropout` untuk mencegah *overfitting*. Model dilatih minimal 10 *epochs* pada tahap optimasi (Minggu 5) lengkap dengan pencatatan waktu *training*, kurva *loss* dan *accuracy* per *epoch*, serta evaluasi akhir pada *test set*.
-
-## 3. BUSINESS UNDERSTANDING / PROBLEM UNDERSTANDING  **[L]**
-
-### 3.1 Problem Statements
-Tuliskan 2–4 pernyataan masalah yang jelas dan spesifik.
-
-**Contoh (universal):**
-1. Model perlu mampu memprediksi nilai target dengan akurasi tinggi
-2. Sistem harus dapat mengidentifikasi pola pada citra secara otomatis
-3. Dataset memiliki noise sehingga perlu preprocessing yang tepat
-4. Dibutuhkan model deep learning yang mampu belajar representasi fitur kompleks
-
-1. Volume berita dan unggahan terkait isu politik viral di Indonesia sangat besar dan menyebar cepat, sehingga diperlukan model klasifikasi teks biner otomatis yang mampu membedakan antara berita jurnalistik informatif (`0`) dan teks provokatif/disinformasi (`1`) dengan akurasi, *precision*, serta *recall* yang tinggi[cite: 14, 15, 49].
-2. Teks berita politik mengandung *noise* bahasa informal serta risiko *keyword overfitting* (model menghafal nama tokoh atau institusi tertentu sebagai penanda hoaks), sehingga diperlukan proses *text preprocessing*, penyamaran entitas nama tokoh (*entity masking*), dan pembagian data yang bebas dari *data leakage*[cite: 17, 26, 32, 49].
-3. Representasi fitur sederhana seperti *Bag-of-Words* mengabaikan urutan dan konteks kata dalam kalimat, sehingga diperlukan perbandingan sistematis antara model *baseline* linear, model *advanced* berbasis pohon keputusan (*Decision Tree/Random Forest*), dan model *deep learning* dengan *learned embeddings* untuk menemukan arsitektur dengan generalisasi terbaik[cite: 18, 29, 30, 45, 49].
-
-### 3.2 Formulasi Learning Problem (WAJIB)
-
-Rumuskan masalah dalam kerangka *Learning Problem*:
-
-| Komponen | Pertanyaan Panduan | Jawaban Anda |
-|----------|--------------------|--------------|
-| **Target** | Apa yang diprediksi? Jenis tugas (klasifikasi biner/multikelas, regresi, forecasting, clustering, dll.)? | [Supervised Learning – **Klasifikasi Biner**[cite: 12, 14]. Memprediksi label kategori diskret $Y \in \{0, 1\}$ pada teks berita/unggahan politik, di mana `0` = berita jurnalistik informatif dan `1` = teks provokatif (*clickbait*) / disinformasi[cite: 9, 14].] |
-| **Objective** | Apa yang dioptimalkan/diminimalkan secara matematis (misal: cross-entropy, MSE)? Metrik keberhasilan utama? | [Saat Pelatihan (Loss Function): Meminimalkan *Binary Cross-Entropy Loss* untuk mengukur kesalahan prediksi probabilitas model pada setiap sampel[cite: 14, 15].<br>**Saat Penilaian (Metrik Evaluasi):** *Accuracy*, *Precision*, *Recall*, dan *F1-Score* pada *test set* untuk memastikan model tidak hanya akurat secara keseluruhan, tetapi juga seimbang dalam menekan *false positive* (berita sah yang salah dilabeli provokatif) dan *false negative* (disinformasi yang lolos)[cite: 14, 15, 49].] |
-| **Data** | Sumber, ukuran, jenis, dan asumsi tentang data (i.i.d.? distribusi train vs test?) | [*Sumber:** Kaggle (*Indonesian Fact and Hoax Political News Dataset* / *TurnBackHoax & Clickbait Dataset*) yang berjumlah $\pm 5.000 - 15.000$ baris teks berbahasa Indonesia[cite: 1, 16, 49].<br>**Jenis Data:** Data Teks (*Text*)[cite: 1, 29, 49].<br>**Asumsi Data:** Data diasumsikan *independent and identically distributed* (i.i.d.) antara *training set* (~60%), *validation set* (~20%), dan *test set* (~20%) melalui pengacakan berstratifikasi (*stratified split*, `random_state=42`)[cite: 18, 20, 21, 49]. Seluruh transformasi fitur (`fit_transform`) hanya dipelajari dari *training set* untuk mencegah *data leakage*.] |
-
-### 3.3 Goals
-
-Tujuan harus spesifik, terukur, dan selaras dengan problem statement.
-**Contoh tujuan:**
-1. Membangun model ML untuk memprediksi variabel target dengan akurasi > 80%
-2. Mengukur performa tiga pendekatan model (baseline, advanced, deep learning)
-3. Menentukan model terbaik berdasarkan metrik evaluasi yang relevan
-4. Menghasilkan sistem yang dapat bekerja secara reproducible
-
-> Sertakan minimal satu goal yang menunjukkan kontribusi terhadap target SDG yang dipilih (Bab 2.2).
-
-1. Menghasilkan *pipeline* pengolahan data teks berbahasa Indonesia yang bersih, bebas *data leakage*, dan dilengkapi mekanisme penyamaran kata kunci nama tokoh untuk meminimalkan bias *overfitting*[cite: 17, 26, 32, 49].
-2. Membangun, melatih, dan mengukur performa tiga pendekatan model (*Baseline Logistic Regression*, *Advanced Random Forest*, dan *Deep Learning Embedding + Dense/LSTM*) dengan target capaian *Accuracy* dan *F1-Score* $> 80\%$ pada *test set*[cite: 45, 49].
-3. Menentukan model terbaik berdasarkan analisis perbandingan metrik evaluasi (*Accuracy*, *Precision*, *Recall*, *F1-Score*), waktu komputasi pelatihan, dan ketahanan terhadap *overfitting* pada data baru[cite: 15, 18, 41, 49].
-4. Menghasilkan prototipe penyaringan awal (*early screening*) teks provokatif/disinformasi yang *reproducible* di GitHub untuk mendukung **SDG 16 Target 16.10** dalam membantu publik mengakses informasi yang andal tanpa melanggar kebebasan informasi[cite: 1, 49].
-
-### 3.4 Solution Approach  **[M]**
-
-#### **Model 1 – Baseline Model**
-- **Model yang Dipilih:** **Logistic Regression** dengan representasi fitur *Bag-of-Words* / TF-IDF.
-- **Alasan Pemilihan:** *Logistic Regression* merupakan model linear parametrik yang cepat dilatih, hemat data, dan mudah ditafsirkan melalui bobot koefisien tiap kata. Model ini berfungsi sebagai tolok ukur (*baseline*) yang jujur sebelum kompleksitas dinaikkan.
-
-#### **Model 2 – Advanced / ML Model**
-- **Model yang Dipilih:** **Support Vector Machine (SVM)**.
-- **Alasan Pemilihan:** Berbeda dengan *Logistic Regression*, SVM mencari bidang pembatas keputusan (*decision boundary*) dengan jarak (*margin*) paling optimal di antara kelas teks valid (`0`) dan hoaks (`1`). SVM sangat tangguh untuk fitur teks berdimensi tinggi dan mampu membentuk batas keputusan non-linear melalui penggunaan *kernel*.
-
-#### **Model 3 – Deep Learning Model**
-- **Model yang Dipilih:** **Kategori C (Text Data) – Neural Network Sederhana (`Embedding + GlobalAveragePooling1D + 2 Dense Hidden Layers + Dropout`)**.
-- **Alasan Pemilihan:** Menggunakan konsep dasar *Neural Network* yang dipelajari di perkuliahan, arsitektur ini menggabungkan lapisan *Embedding* (*learned vector embeddings*) dengan dua *hidden layers* (`Dense` beraktivasi ReLU) dan regularisasi `Dropout` untuk mencegah *overfitting*. Model dilatih minimal 10 *epochs* lengkap dengan pencatatan waktu *training*, kurva *loss* dan *accuracy* per *epoch*, serta evaluasi akhir pada *test set*.
----
 
 ## 4. DATA UNDERSTANDING  **[L]**
 
@@ -475,7 +420,7 @@ Hasil evaluasi Model 2 (Kernel SVM — Tuned) pada **Validation Set (`6.182` sam
 
 **Nama Model:** Neural Network Sederhana (`Embedding + GlobalAveragePooling1D + 2 Dense Hidden Layers`)
 
-** (Centang) Jenis Deep Learning: **
+**(Centang) Jenis Deep Learning:**
 - [x] Multilayer Perceptron (MLP) - untuk tabular
 - [ ] Convolutional Neural Network (CNN) - untuk image
 - [ ] Recurrent Neural Network (LSTM/GRU) - untuk sequential/text
@@ -997,7 +942,7 @@ Referensi resmi: [Transforming our world: the 2030 Agenda for Sustainable Develo
 | **Masalah nyata yang diangkat** | Isu politik viral yang berlarut-larut di Indonesia (misalnya polemik keaslian ijazah tokoh publik dan adu klaim antar-tokoh) sering dimanfaatkan akun atau situs tidak bertanggung jawab untuk membuat judul dan narasi provokatif/manipulatif, sehingga masyarakat kesulitan membedakan berita jurnalistik akurat dari disinformasi. |
 | **Tugas ML (Target & jenis tugas)** | **Supervised Learning – Klasifikasi Biner**. **Target ($Y$)**: Label kategori diskret `0 = Fakta / Berita Jurnalistik Informatif` vs `1 = Hoaks / Teks Provokatif`. |
 | **Objective & metrik utama** | **Objective (Loss):** *Binary Cross-Entropy Loss* (Logistic Regression & Neural Network) dan *Hinge Loss* (SVM). **Metrik Utama:** *F1-Score*, *Accuracy*, *Precision*, *Recall*, dan *ROC-AUC*. |
-| **Dataset (sumber, URL, ukuran, jenis data)** | **Sumber:** Kaggle (*Indonesian Fact and Hoax Political News* — 4 file versi *cleaned*: CNN, Kompas, Tempo, TurnBackHoax). **URL:** `[https://www.kaggle.com/datasets/linkgish/indonesian-fact-and-hoax-political-news](https://www.kaggle.com/datasets/linkgish/indonesian-fact-and-hoax-political-news)`. **Ukuran:** `31.353` baris mentah (`30.909` baris bersih, `32,01 MB`). **Jenis Data:** Data Teks (*Text*). |
+| **Dataset (sumber, URL, ukuran, jenis data)** | **Sumber:** Kaggle (*Indonesian Fact and Hoax Political News* — 4 file versi *cleaned*: CNN, Kompas, Tempo, TurnBackHoax). **URL:** `(https://www.kaggle.com/datasets/linkgish/indonesian-fact-and-hoax-political-news)`. **Ukuran:** `31.353` baris mentah (`30.909` baris bersih, `32,01 MB`). **Jenis Data:** Data Teks (*Text*). |
 | **Rencana tiga model (baseline / advanced / deep learning)** | 1. **Baseline:** *Logistic Regression* (TF-IDF).<br>2. **Advanced:** *Support Vector Machine (Kernel SVM – RBF)*.<br>3. **Deep Learning:** *Neural Network Sederhana* (`Embedding + GlobalAveragePooling1D + 2 Dense Hidden Layers + Dropout`). |
 | **Risiko & pertimbangan etika (bias, privasi)** | (1) *Label noise* akibat subjektivitas pelabelan isu politik. (2) *Overfitting* nama tokoh dan identitas media — dimitigasi dengan penghapusan tag media, *entity masking* (`tokohpublik`), dan regularisasi. (3) Dampak *false positive/negative* — model hanya digunakan sebagai penyaringan awal. (4) Privasi — hanya memakai dataset berita publik. |
 | **Referensi awal (minimal 2)** | 1. Saputri, M. S., Mahendra, R., & Adriani, M. (2018). Emotion classification on Indonesian Twitter dataset. *Proceedings of IALP*, 90–95.<br>2. Wilie, B., et al. (2020). IndoNLU: Benchmark and resources for evaluating Indonesian natural language understanding. *Proceedings of AACL-IJCNLP*, 843–857. |

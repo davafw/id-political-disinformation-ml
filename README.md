@@ -124,7 +124,7 @@ Pada tahap **L**, kami merumuskan masalah sebagai klasifikasi biner teks (`0` = 
 - **Model yang Dipilih:** **Support Vector Machine (Kernel SVM – RBF)**.
 - **Alasan Pemilihan:** Berbeda dengan *Logistic Regression*, SVM mencari bidang pembatas keputusan (*decision boundary*) dengan jarak (*margin*) paling optimal di antara kelas teks valid (`0`) dan hoaks (`1`). SVM sangat tangguh untuk fitur teks berdimensi tinggi (*sparse TF-IDF*) dan mampu membentuk batas keputusan non-linear melalui penggunaan *kernel* RBF.
 
-#### **Model 3 – Deep Learning Model **
+#### **Model 3 – Deep Learning Model**
 - **Model yang Dipilih:** **Kategori C (Text Data) – Neural Network Sederhana (`Embedding + GlobalAveragePooling1D + 2 Dense Hidden Layers + Dropout`)**.
 - **Alasan Pemilihan:** Menggunakan konsep dasar *Neural Network* yang dipelajari di perkuliahan, arsitektur ini menggabungkan lapisan *Embedding* (*learned vector embeddings*) dengan dua *hidden layers* (`Dense` beraktivasi ReLU) dan regularisasi `Dropout` untuk mencegah *overfitting*. Model dilatih minimal 10 *epochs* pada tahap optimasi (Minggu 5) lengkap dengan pencatatan waktu *training*, kurva *loss* dan *accuracy* per *epoch*, serta evaluasi akhir pada *test set*.
 
@@ -239,8 +239,6 @@ Distribusi kelas pada data bersih bersifat *mild imbalance* dengan rasio **Fakta
 ---
 
 ## 6. MODELING  **[M + O]**
-
-> Setiap model (6.1, 6.2, 6.3) dijelaskan dalam dua fase: **Model Design [M]** (sub-bagian .1–.3) dan **Optimization [O]** (sub-bagian .4–.6).
 
 ### 6.1 Model 1 — Baseline Model
 
@@ -361,7 +359,7 @@ y_val_pred_svm = model_advanced.predict(X_val_tfidf)
 
 *(Implementasi lengkap terdapat pada `notebooks/03_model_design_advanced_ml.ipynb`)*
 
-**Hasil Awal Parameter Default pada Validation Set (Sebelum Tuning Minggu 4):**
+**Hasil Awal Parameter Default pada Validation Set:**
 - **Train Accuracy / Train F1:** `0.9985` / `0.9977` *(selisih dengan validasi hanya `0.0165`, menunjukkan generalisasi stabil tanpa overfitting berlebih)*
 - **Validation Accuracy:** `0.9820` (`6.071` dari `6.182` sampel terprediksi tepat)
 - **Validation Precision:** `0.9762`
@@ -420,7 +418,7 @@ Hasil evaluasi Model 2 (Kernel SVM — Tuned) pada **Validation Set (`6.182` sam
 
 **Nama Model:** Neural Network Sederhana (`Embedding + GlobalAveragePooling1D + 2 Dense Hidden Layers`)
 
-**(Centang) Jenis Deep Learning:**
+**Jenis Deep Learning:**
 - [x] Multilayer Perceptron (MLP) - untuk tabular
 - [ ] Convolutional Neural Network (CNN) - untuk image
 - [ ] Recurrent Neural Network (LSTM/GRU) - untuk sequential/text
@@ -762,7 +760,7 @@ Melalui pengerjaan proyek *end-to-end* ini, kami mempelajari bahwa rekayasa sist
 
 ---
 
-## 9. FUTURE WORK (Opsional)
+## 9. FUTURE WORK
 
 Saran pengembangan untuk proyek selanjutnya:
 
